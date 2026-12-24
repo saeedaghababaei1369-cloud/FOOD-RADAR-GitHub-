@@ -2,7 +2,7 @@ import sqlite3
 import time
 from pathlib import Path
 from urllib.parse import (
-    urlparse, urlunparse, parse_qsl, urlencode, unquote
+    urlparse, urlunparse, parse_qsl, urlencode
 )
 
 import feedparser
@@ -20,14 +20,14 @@ HEADERS = {
 TIMEOUT = 25
 TRACKING_KEYS = {
     "fbclid", "gclid", "dclid", "msclkid", "yclid",
-    "ref", "ref_src", "source", "campaign"
+    "ref_src"
 }
 
 
 def canonical(url):
     """Normalize URLs without discarding meaningful product/listing IDs."""
     try:
-        url = unquote((url or "").strip())
+        url = (url or "").strip()
         if not url:
             return ""
         p = urlparse(url)
