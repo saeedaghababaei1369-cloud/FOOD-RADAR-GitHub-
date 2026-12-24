@@ -1,0 +1,77 @@
+import json
+import re
+import sqlite3
+from collections import defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parents[1]
+DB = BASE / "data" / "radar.db"
+OUT = BASE / "data" / "run_summary.json"
+
+
+def main():
+    con = sqlite3.connect(str(DB))
+    con.row_factory = sqlite3.Row
+    total = con.execute("SELECT COUNT(*) FROM search_results").fetchone()[0]
+    run_total = con.execute("SELECT COUNT(*) FROM search_runs").fetchone()[0]
+    source_total = con.execute("SELECT COUNT(*) FROM result_sources").fetchone()[0]
+    engines = defaultdict(lambda: {"runs": 0, "received": 0, "new_urls": 0, "errors": 0})
+    for row in con.execute("""
+        SELECT source, results_count, notes
+        FROM search_runs ORDER BY id DESC
+    """):
+        name = row["source"] or "unknown"
+        item = engines[name]
+        item["runs"] += 1
+        item["received"] += row["results_count"] or 0
+        notes = row["notes"] or ""
+        for key in ("new_unique_urls", "errors"):
+            match = re.search(rf"(?:^|; )?{key}=(\d+)", notes)
+            if match:
+                item["new_urls" if key == "new_unique_urls" else "errors"] += int(match.group(1))
+    top = [
+        dict(row) for row in con.execute("""
+            SELECT title,url,domain,relevance_score,relevance_reason,found_at
+            FROM search_results
+            ORDER BY relevance_score DESC, found_at DESC
+            LIMIT 30
+        """)
+    ]
+    page_stats = {}
+    if con.execute("""
+        SELECT 1 FROM sqlite_master WHERE type='table' AND name='page_fetches'
+    """).fetchone():
+        for row in con.execute("""
+            SELECT status, COUNT(*) AS count
+            FROM page_fetches GROUP BY status ORDER BY count DESC
+        """):
+            page_stats[row["status"]] = row["count"]
+    latest = con.execute(
+        "SELECT MAX(started_at) FROM search_runs"
+    ).fetchone()[0]
+    report = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "database": str(DB.name),
+        "search_results_total": total,
+        "search_runs_total": run_total,
+        "result_source_links_total": source_total,
+        "latest_search_run": latest,
+        "engines": dict(engines),
+        "page_extraction_status": page_stats,
+        "top_relevance_results": top,
+    }
+    OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({
+        "search_results_total": total,
+        "search_runs_total": run_total,
+        "result_source_links_total": source_total,
+        "engines": dict(engines),
+        "page_extraction_status": page_stats,
+        "summary_file": str(OUT),
+    }, ensure_ascii=False, indent=2))
+    con.close()
+
+
+if __name__ == "__main__":
+    main()
