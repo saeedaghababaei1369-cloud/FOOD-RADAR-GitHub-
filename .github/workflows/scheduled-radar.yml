@@ -8,7 +8,7 @@ on:
       - "scripts/**"
       - "data/queries.example.txt"
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "0 11 * * *"
   workflow_dispatch:
 
 permissions:
