@@ -1,5 +1,6 @@
 import ipaddress
 import json
+from io import BytesIO
 import re
 import socket
 import sqlite3
@@ -109,6 +110,15 @@ def robots_allowed(url, session):
         cache[origin] = False
         return False
 
+
+
+def extract_pdf_text(content, max_pages=100):
+    """Extract selectable text from a public PDF; scanned PDFs need OCR."""
+    from pypdf import PdfReader
+    reader = PdfReader(BytesIO(content), strict=False)
+    return "\\n".join(
+        page.extract_text() or "" for page in reader.pages[:max_pages]
+    )
 
 def extract_structured_data(soup):
     """Read public Product, Offer and Organization facts from JSON-LD markup."""
@@ -355,30 +365,43 @@ def extract_page(url, session):
     if final_url != url and not robots_allowed(final_url, session):
         return None, "redirect_target_robots_disallowed"
     content_type = response.headers.get("Content-Type", "").lower()
-    if "text/html" not in content_type:
-        return None, "not_html"
+    is_pdf = "application/pdf" in content_type or final_url.lower().endswith(".pdf")
+    if is_pdf:
+        try:
+            page_text = extract_pdf_text(response.content)
+        except Exception as exc:
+            return None, f"pdf_parse_error_{type(exc).__name__}"
+        if not page_text.strip():
+            return None, "pdf_scanned_or_empty_ocr_required"
+        title = urlparse(final_url).path.rsplit("/", 1)[-1] or "public_pdf"
+        seller = ""
+        structured = {"products": [], "sellers": [], "offers": []}
+    else:
+        if "text/html" not in content_type:
+            return None, "not_html_or_pdf"
 
-    response.encoding = response.apparent_encoding
-    soup = BeautifulSoup(response.text, "html.parser")
-    title = soup.title.get_text(" ", strip=True) if soup.title else ""
-    structured = extract_structured_data(soup)
+        response.encoding = response.apparent_encoding
+        soup = BeautifulSoup(response.text, "html.parser")
+        title = soup.title.get_text(" ", strip=True) if soup.title else ""
+        structured = extract_structured_data(soup)
 
-    site_name = ""
-    for selector in (
-        'meta[property="og:site_name"]',
-        'meta[name="application-name"]',
-        'meta[name="author"]',
-    ):
-        tag = soup.select_one(selector)
-        if tag and tag.get("content"):
-            site_name = tag["content"].strip()
-            if site_name:
-                break
-    seller = structured["sellers"][0] if structured["sellers"] else site_name
+        site_name = ""
+        for selector in (
+            'meta[property="og:site_name"]',
+            'meta[name="application-name"]',
+            'meta[name="author"]',
+        ):
+            tag = soup.select_one(selector)
+            if tag and tag.get("content"):
+                site_name = tag["content"].strip()
+                if site_name:
+                    break
+        seller = structured["sellers"][0] if structured["sellers"] else site_name
 
-    for tag in soup(["script", "style", "noscript", "svg"]):
-        tag.decompose()
-    page_text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
+        for tag in soup(["script", "style", "noscript", "svg"]):
+            tag.decompose()
+        page_text = re.sub(r"\\s+", " ", soup.get_text(" ", strip=True))
+
     clean = digits(page_text)
 
     price_pattern = (
