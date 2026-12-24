@@ -377,6 +377,10 @@ def extract_page(url, session):
         seller = ""
         structured = {"products": [], "sellers": [], "offers": []}
     else:
+        if content_type.startswith("image/"):
+            return None, "image_ocr_required"
+        if content_type.startswith(("audio/", "video/")):
+            return None, "media_transcription_required"
         if "text/html" not in content_type:
             return None, "not_html_or_pdf"
 
