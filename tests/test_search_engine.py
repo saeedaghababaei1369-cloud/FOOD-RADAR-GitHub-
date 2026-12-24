@@ -222,7 +222,7 @@ class DatabaseTests(unittest.TestCase):
 
     def test_normalizes_explicit_prices_without_guessing_units(self):
         from scripts.price_normalizer import normalize_price_evidence
-        parsed = normalize_price_evidence("Offer: USD 520 per metric ton; ۴۵۰۰۰ تومان هر کیلو")
+        parsed = normalize_price_evidence("Offer: USD 520 per metric ton; ۴۵۰۰۰ تومان هر کیلو; ۹۰۰۰۰۰ تومان کیسه ۵۰ کیلویی")
         self.assertGreaterEqual(len(parsed), 2)
         usd = next(item for item in parsed if item["currency"] == "USD")
         self.assertEqual(usd["amount"], 520)
@@ -230,6 +230,9 @@ class DatabaseTests(unittest.TestCase):
         toman = next(item for item in parsed if item["currency"] == "IRR_TOMAN")
         self.assertEqual(toman["amount"], 45000)
         self.assertEqual(toman["unit"], "kg")
+        bag = next(item for item in parsed if item["amount"] == 900000)
+        self.assertEqual(bag["unit"], "50kg_bag")
+        self.assertEqual(bag["packaging"], "50kg")
 
     def test_bing_html_fallback_extracts_external_links_without_headings(self):
         from types import SimpleNamespace
