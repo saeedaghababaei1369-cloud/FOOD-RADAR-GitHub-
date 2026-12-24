@@ -146,27 +146,35 @@ def save(query, title, url, snippet, engine):
         return False
     con = connect()
     try:
-        domain = urlparse(normalized).netloc
+        # Serialize the check-and-insert so repeated URLs are not counted as new.
+        con.execute("BEGIN IMMEDIATE")
         cur = con.cursor()
-        cur.execute("""
-            INSERT OR IGNORE INTO search_results
-            (query,title,url,snippet,engine,domain,relevance_score)
-            VALUES(?,?,?,?,?,?,0)
-        """, (query, title, normalized, snippet, engine, domain))
-        is_new = cur.rowcount == 1
         row = cur.execute(
             "SELECT id FROM search_results WHERE url=?", (normalized,)
         ).fetchone()
-        if row:
+        is_new = row is None
+        if is_new:
+            domain = urlparse(normalized).netloc
             cur.execute("""
-                INSERT OR IGNORE INTO result_sources(result_id,engine,query)
-                VALUES(?,?,?)
-            """, (row[0], engine, query))
+                INSERT INTO search_results
+                (query,title,url,snippet,engine,domain,relevance_score)
+                VALUES(?,?,?,?,?,?,0)
+            """, (query, title, normalized, snippet, engine, domain))
+            result_id = cur.lastrowid
+        else:
+            result_id = row[0]
+
+        cur.execute("""
+            INSERT OR IGNORE INTO result_sources(result_id,engine,query)
+            VALUES(?,?,?)
+        """, (result_id, engine, query))
         con.commit()
         return is_new
+    except Exception:
+        con.rollback()
+        raise
     finally:
         con.close()
-
 
 def parse_feed(response):
     feed = feedparser.parse(response.content)
