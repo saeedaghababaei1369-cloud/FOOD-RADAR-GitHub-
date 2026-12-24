@@ -6,12 +6,15 @@ both currency and unit. Raw evidence is always retained.
 import re
 
 DIGIT_MAP = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
-NUMBER = r"(?:\d{1,3}(?:[,٬ ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
+NUMBER = r"(?:\d{1,3}(?:[,٬. ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
 CURRENCY = {
     "$": "USD", "US$": "USD", "USD": "USD",
-    "€": "EUR", "EUR": "EUR",
+    "€": "EUR", "EUR": "EUR", "£": "GBP", "GBP": "GBP",
+    "R$": "BRL", "BRL": "BRL", "CNY": "CNY", "RMB": "CNY",
+    "INR": "INR", "AED": "AED", "SAR": "SAR", "TRY": "TRY",
+    "RUB": "RUB",
     "تومان": "IRR_TOMAN", "تومن": "IRR_TOMAN",
-    "ریال": "IRR",
+    "ریال": "IRR", "دلار": "USD",
 }
 UNIT_PATTERNS = [
     (r"(?:/\s*mt\b|\bper\s+metric\s+ton\b|\bmetric\s+ton(?:ne)?\b|هر\s*تن|/\s*ton\b)", "metric_ton"),
@@ -23,17 +26,24 @@ UNIT_PATTERNS = [
 
 
 def _amount(raw):
-    value = raw.replace(" ", "").replace("٬", "").replace(",", "")
-    # Treat a lone comma followed by 1-2 digits as decimal punctuation.
-    if re.fullmatch(r"\d+\.\d{1,2}", value):
-        pass
-    elif re.fullmatch(r"\d+\.\d{3}", value):
-        value = value.replace(".", "")
+    value = raw.replace(" ", "").replace("٬", "")
+    if "," in value and "." in value:
+        # The rightmost punctuation is the decimal separator.
+        if value.rfind(",") > value.rfind("."):
+            value = value.replace(".", "").replace(",", ".")
+        else:
+            value = value.replace(",", "")
+    elif "," in value:
+        tail = value.rsplit(",", 1)[1]
+        value = value.replace(",", ".") if len(tail) in (1, 2) else value.replace(",", "")
+    elif "." in value:
+        tail = value.rsplit(".", 1)[1]
+        if len(tail) == 3:
+            value = value.replace(".", "")
     try:
         return float(value)
     except ValueError:
         return None
-
 
 def normalize_price_evidence(raw_text):
     """Return explicit price observations; preserve source wording and uncertainty."""
