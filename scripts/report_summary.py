@@ -89,6 +89,19 @@ def main():
                 SELECT COUNT(*) FROM page_fetches
                 WHERE COALESCE(normalized_prices,'') NOT IN ('','[]')
             """).fetchone()[0]
+    price_evidence_total = 0
+    price_history_total = 0
+    for table, target in (("price_evidence", "evidence"), ("price_history", "history")):
+        exists = con.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+            (table,)
+        ).fetchone()
+        if exists:
+            count = con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            if target == "evidence":
+                price_evidence_total = count
+            else:
+                price_history_total = count
     latest = con.execute(
         "SELECT MAX(started_at) FROM search_runs"
     ).fetchone()[0]
@@ -103,6 +116,8 @@ def main():
         "quality_counts": quality_counts,
         "product_category_counts": product_category_counts,
         "normalized_price_pages": normalized_price_pages,
+        "price_evidence_total": price_evidence_total,
+        "price_history_total": price_history_total,
         "actionable_candidates": len(top),
         "page_extraction_status": page_stats,
         "top_relevance_results": top,
