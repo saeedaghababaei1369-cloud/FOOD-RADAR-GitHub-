@@ -248,17 +248,22 @@ class DatabaseTests(unittest.TestCase):
         queries = [
             "Brazilian sugar wholesale supplier",
             "Sugar exporter quotation",
+            "raw sugar bulk supplier",
+            "refined sugar exporter",
+            "white sugar wholesale",
             "rice wholesale supplier",
             "basmati rice exporter",
+            "rice bulk quotation",
             "wheat bulk supplier",
+            "milling wheat exporter",
+            "wheat grain wholesale",
             "sunflower oil bulk supplier",
+            "vegetable oil exporter",
+            "edible oil wholesale",
             "corn maize exporter",
-            "lentils bulk supplier",
-            "soybean meal supplier",
-            "milk powder exporter",
-            "chicken poultry wholesale",
-            "tomato paste bulk supplier",
-        ] * 4
+            "yellow corn bulk supplier",
+            "corn wholesale quotation",
+        ]
         day_one = select_daily_queries(queries, day=date(2026, 12, 25), daily_limit=10)
         day_two = select_daily_queries(queries, day=date(2026, 12, 26), daily_limit=10)
         self.assertLessEqual(len(day_one), 10)
