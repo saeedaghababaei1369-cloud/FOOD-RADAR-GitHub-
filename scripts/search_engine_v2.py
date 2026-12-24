@@ -17,7 +17,7 @@ HEADERS = {
         "Chrome/120.0 Mobile Safari/537.36"
     )
 }
-TIMEOUT = 25
+TIMEOUT = 15
 TRACKING_KEYS = {
     "fbclid", "gclid", "dclid", "msclkid", "yclid",
     "ref_src"
@@ -358,19 +358,26 @@ def record_run(query, engine, received, new, error, elapsed):
 
 def run(queries):
     connect().close()
+    disabled = {}
     for query in queries:
         for name, function in ACTIVE_ENGINES.items():
             started = time.time()
             received = new = 0
             error = ""
-            try:
-                results = function(query)
-                received = len(results)
-                for title, url, snippet in results:
-                    if save(query, title, url, snippet, name):
-                        new += 1
-            except Exception as exc:
-                error = f"{type(exc).__name__}: {exc}"
+            if name in disabled:
+                error = f"skipped_after_provider_block: {disabled[name]}"
+            else:
+                try:
+                    results = function(query)
+                    received = len(results)
+                    for title, url, snippet in results:
+                        if save(query, title, url, snippet, name):
+                            new += 1
+                except Exception as exc:
+                    error = f"{type(exc).__name__}: {exc}"
+                    status_code = getattr(getattr(exc, "response", None), "status_code", None)
+                    if status_code in (403, 429):
+                        disabled[name] = f"HTTP {status_code}"
             elapsed = time.time() - started
             record_run(query, name, received, new, error, elapsed)
             print(
@@ -379,7 +386,10 @@ def run(queries):
             )
             if error:
                 print("  ERROR:", error[:250])
-            time.sleep(2)
+            if name not in disabled:
+                time.sleep(2)
+    if disabled:
+        print("Providers paused for this run:", disabled)
 
 
 if __name__ == "__main__":
