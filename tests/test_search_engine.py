@@ -6,7 +6,7 @@ from scripts.database import initialize
 from bs4 import BeautifulSoup
 from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch, extract_commercial_terms, robots_allowed, extract_pdf_text)
 from scripts.search_engine_v2 import (
-    ACTIVE_ENGINES, canonical, save, score_result, classify_result, detect_product_category, bing_html, select_daily_queries
+    ACTIVE_ENGINES, canonical, save, score_result, classify_result, detect_product_category, bing_html, select_daily_queries, connect
 )
 
 
@@ -338,6 +338,36 @@ class DatabaseTests(unittest.TestCase):
         )
         self.assertEqual(status, "review")
         self.assertEqual(reason, "news_aggregator_requires_original_source")
+
+    def test_migrates_legacy_google_news_leads_to_review(self):
+        import sqlite3
+        import scripts.search_engine_v2 as engine
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "legacy-news.db"
+            old_db = engine.DB
+            engine.DB = db_path
+            try:
+                con = engine.connect()
+                con.execute("""
+                    INSERT INTO search_results
+                    (query,title,url,domain,relevance_score,quality_status)
+                    VALUES(?,?,?,?,?,?)
+                """, (
+                    "sugar supplier", "Sugar exporter wholesale offer",
+                    "https://news.google.com/rss/articles/legacy",
+                    "news.google.com", 40, "high_potential"
+                ))
+                con.commit()
+                con.close()
+                con = engine.connect()
+                row = con.execute(
+                    "SELECT quality_status,quality_reason FROM search_results"
+                ).fetchone()
+                con.close()
+                self.assertEqual(row[0], "review")
+                self.assertEqual(row[1], "news_aggregator_requires_original_source")
+            finally:
+                engine.DB = old_db
 
 if __name__ == "__main__":
     unittest.main()
