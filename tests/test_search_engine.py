@@ -4,7 +4,7 @@ from pathlib import Path
 
 from scripts.database import initialize
 from bs4 import BeautifulSoup
-from scripts.page_extractor import public_http_url, extract_structured_data
+from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch)
 from scripts.search_engine_v2 import (
     ACTIVE_ENGINES, canonical, save, score_result
 )
@@ -107,6 +107,34 @@ class DatabaseTests(unittest.TestCase):
         self.assertIn("Example Sugar Export", data["sellers"])
         self.assertEqual(data["offers"][0]["price"], "520")
         self.assertEqual(data["offers"][0]["currency"], "USD")
+
+    def test_page_fetch_schema_migrates_and_stores_seller(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "legacy.db"
+            con = sqlite3.connect(db_path)
+            con.execute("""
+                CREATE TABLE page_fetches (
+                    id INTEGER PRIMARY KEY, url TEXT UNIQUE NOT NULL,
+                    domain TEXT, title TEXT, prices TEXT, phones TEXT,
+                    keywords TEXT, excerpt TEXT, status TEXT,
+                    fetched_at TEXT DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            ensure_schema(con)
+            store_fetch(con, "https://example.com/sugar", "http_200", {
+                "title": "Bulk sugar",
+                "seller": "Example Exporter",
+                "products": ["Brazilian sugar"],
+                "structured_offers": [{"price": "500", "currency": "USD"}],
+            })
+            row = con.execute(
+                "SELECT seller,products,structured_offers FROM page_fetches"
+            ).fetchone()
+            self.assertEqual(row[0], "Example Exporter")
+            self.assertIn("Brazilian sugar", row[1])
+            self.assertIn("500", row[2])
+            con.close()
     
 
 if __name__ == "__main__":
