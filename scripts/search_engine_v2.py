@@ -247,7 +247,7 @@ def save(query, title, url, snippet, engine):
         cur = con.cursor()
         score, reason, domain = score_result(title, snippet, normalized)
         row = cur.execute(
-            "SELECT id, relevance_score FROM search_results WHERE url=?", (normalized,)
+            "SELECT id, relevance_score, title, snippet FROM search_results WHERE url=?", (normalized,)
         ).fetchone()
         is_new = row is None
         if is_new:
@@ -262,12 +262,18 @@ def save(query, title, url, snippet, engine):
             if score > (row[1] or 0):
                 cur.execute("""
                     UPDATE search_results
-                    SET relevance_score=?, relevance_reason=?
+                    SET relevance_score=?, relevance_reason=?, title=?, snippet=?, query=?, engine=?, domain=?
                     WHERE id=?
-                """, (score, reason, result_id))
+                """, (score, reason, title, snippet, query, engine, domain, result_id))
 
         effective_score = max(score, row[1] or 0) if row else score
-        quality, category = classify_result(title, snippet, normalized, effective_score)
+        # Classify the evidence that actually owns the best score, not a weaker
+        # duplicate that happened to be discovered later.
+        best_title = title if row is None or score > (row[1] or 0) else row[2]
+        best_snippet = snippet if row is None or score > (row[1] or 0) else row[3]
+        quality, category = classify_result(
+            best_title, best_snippet, normalized, effective_score
+        )
         cur.execute("""
             UPDATE search_results
             SET quality_status=?, product_category=?, quality_reason=?
