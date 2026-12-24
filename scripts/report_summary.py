@@ -63,7 +63,7 @@ def main():
     """).fetchone():
         extracted_suppliers = [
             dict(row) for row in con.execute("""
-                SELECT url,domain,title,seller,products,structured_offers,normalized_prices,status,fetched_at
+                SELECT url,domain,title,seller,products,structured_offers,normalized_prices,commercial_terms,status,fetched_at
                 FROM page_fetches
                 WHERE COALESCE(seller,'') <> ''
                    OR COALESCE(products,'') NOT IN ('','[]')
