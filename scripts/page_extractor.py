@@ -11,6 +11,11 @@ from urllib.robotparser import RobotFileParser
 import requests
 from bs4 import BeautifulSoup
 
+try:
+    from scripts.price_normalizer import normalize_price_evidence
+except ImportError:  # direct script execution from scripts/
+    from price_normalizer import normalize_price_evidence
+
 BASE = Path(__file__).resolve().parents[1]
 DB = BASE / "data" / "radar.db"
 USER_AGENT = "FoodRadar/1.0 (+public-page research)"
@@ -170,11 +175,12 @@ def ensure_schema(con):
             fetched_at TEXT DEFAULT CURRENT_TIMESTAMP,
             seller TEXT,
             products TEXT,
-            structured_offers TEXT
+            structured_offers TEXT,
+            normalized_prices TEXT
         )
     """)
     columns = {row[1] for row in con.execute("PRAGMA table_info(page_fetches)")}
-    for name in ("seller", "products", "structured_offers"):
+    for name in ("seller", "products", "structured_offers", "normalized_prices"):
         if name not in columns:
             con.execute(f"ALTER TABLE page_fetches ADD COLUMN {name} TEXT")
     con.commit()
@@ -186,8 +192,8 @@ def store_fetch(con, url, status, result=None):
     con.execute("""
         INSERT OR REPLACE INTO page_fetches
         (url,domain,title,prices,phones,keywords,excerpt,status,fetched_at,
-         seller,products,structured_offers)
-        VALUES (?,?,?,?,?,?,?, ?,CURRENT_TIMESTAMP,?,?,?)
+         seller,products,structured_offers,normalized_prices)
+        VALUES (?,?,?,?,?,?,?, ?,CURRENT_TIMESTAMP,?,?,?,?)
     """, (
         url,
         parsed.netloc,
@@ -200,6 +206,7 @@ def store_fetch(con, url, status, result=None):
         result.get("seller", ""),
         json.dumps(result.get("products", []), ensure_ascii=False),
         json.dumps(result.get("structured_offers", []), ensure_ascii=False),
+        json.dumps(result.get("normalized_prices", []), ensure_ascii=False),
     ))
     con.commit()
 
@@ -265,6 +272,7 @@ def extract_page(url, session):
         "products": structured["products"],
         "structured_offers": structured["offers"],
         "prices": prices,
+        "normalized_prices": [item for raw in prices for item in normalize_price_evidence(raw)],
         "phones": phones,
         "keywords": keywords,
         "excerpt": page_text[:5000],
