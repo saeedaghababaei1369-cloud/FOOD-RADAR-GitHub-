@@ -193,7 +193,8 @@ def connect():
         ("relevance_score", "INTEGER DEFAULT 0"),
         ("relevance_reason", "TEXT"), ("found_at", "TEXT"),
         ("quality_status", "TEXT DEFAULT 'unreviewed'"),
-        ("product_category", "TEXT")
+        ("product_category", "TEXT"),
+        ("quality_reason", "TEXT")
     ):
         _ensure_column(con, "search_results", column, definition)
     for column, definition in (
@@ -246,9 +247,9 @@ def save(query, title, url, snippet, engine):
         quality, category = classify_result(title, snippet, normalized, score)
         cur.execute("""
             UPDATE search_results
-            SET quality_status=?, product_category=?
+            SET quality_status=?, product_category=?, quality_reason=?
             WHERE id=?
-        """, (quality, "sugar", result_id))
+        """, (quality, "sugar", category, result_id))
 
         cur.execute("""
             INSERT OR IGNORE INTO result_sources(result_id,engine,query)
