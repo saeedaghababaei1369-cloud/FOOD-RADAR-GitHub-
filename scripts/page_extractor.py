@@ -216,6 +216,8 @@ def ensure_schema(con):
 def store_fetch(con, url, status, result=None):
     parsed = urlparse(url)
     result = result or {}
+    final_url = result.get("url") or url
+    final_domain = result.get("domain") or parsed.netloc
     con.execute("""
         INSERT OR REPLACE INTO page_fetches
         (url,domain,title,prices,phones,keywords,excerpt,status,fetched_at,
@@ -223,7 +225,7 @@ def store_fetch(con, url, status, result=None):
         VALUES (?,?,?,?,?,?,?, ?,CURRENT_TIMESTAMP,?,?,?,?,?)
     """, (
         url,
-        parsed.netloc,
+        final_domain,
         result.get("title", ""),
         json.dumps(result.get("prices", []), ensure_ascii=False),
         json.dumps(result.get("phones", []), ensure_ascii=False),
@@ -249,7 +251,7 @@ def store_fetch(con, url, status, result=None):
             (url,seller,product,amount,currency,unit,packaging,raw_evidence,confidence)
             VALUES(?,?,?,?,?,?,?,?,?)
         """, (
-            url, seller, product, amount, currency, item.get("unit") or "",
+            final_url, seller, product, amount, currency, item.get("unit") or "",
             item.get("packaging") or "", raw_evidence, item.get("confidence")
         ))
         if product and item.get("unit"):
@@ -262,8 +264,8 @@ def store_fetch(con, url, status, result=None):
                       AND COALESCE(unit,'')=COALESCE(?,'')
                 )
             """, (
-                product, seller, amount, currency, item.get("unit"), url,
-                url, product, amount, currency, item.get("unit")
+                product, seller, amount, currency, item.get("unit"), final_url,
+                final_url, product, amount, currency, item.get("unit")
             ))
     con.commit()
 
