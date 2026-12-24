@@ -23,6 +23,44 @@ TRACKING_KEYS = {
     "ref_src"
 }
 
+POSITIVE = [
+    "شکر", "قند", "فروش", "عمده", "تناژ", "تن", "کیلو",
+    "قیمت", "بارگیری", "انبار", "کارخانه", "واردات",
+    "تامین", "تأمین", "پخش", "بنکدار", "برزیلی",
+    "sugar", "wholesale", "bulk", "supplier", "refinery"
+]
+NEGATIVE = [
+    "basketball", "football", "carmax", "lexus", "gym",
+    "domain reselling", "university", "soapbox", "gaming",
+    "بازی", "ورزش", "دانشگاه", "خودرو"
+]
+TARGET_DOMAINS = [
+    "buskool.com", "divar.ir", "sheypoor.com",
+    "telegram.me", "t.me", "instagram.com", "rubika.ir"
+]
+
+
+def score_result(title, snippet, url):
+    text = f"{title} {snippet} {url}".lower()
+    score = 0
+    reasons = []
+    for word in POSITIVE:
+        if word.lower() in text:
+            score += 2
+            reasons.append("+" + word)
+    for word in NEGATIVE:
+        if word.lower() in text:
+            score -= 4
+            reasons.append("-" + word)
+    domain = urlparse(url).netloc.lower()
+    if domain.endswith(".ir"):
+        score += 3
+        reasons.append("+دامنه ایران")
+    if any(domain == item or domain.endswith("." + item) for item in TARGET_DOMAINS):
+        score += 3
+        reasons.append("+منبع هدف")
+    return score, ",".join(reasons[:12]), domain
+
 
 def canonical(url):
     """Normalize URLs without discarding meaningful product/listing IDs."""
@@ -149,20 +187,26 @@ def save(query, title, url, snippet, engine):
         # Serialize the check-and-insert so repeated URLs are not counted as new.
         con.execute("BEGIN IMMEDIATE")
         cur = con.cursor()
+        score, reason, domain = score_result(title, snippet, normalized)
         row = cur.execute(
-            "SELECT id FROM search_results WHERE url=?", (normalized,)
+            "SELECT id, relevance_score FROM search_results WHERE url=?", (normalized,)
         ).fetchone()
         is_new = row is None
         if is_new:
-            domain = urlparse(normalized).netloc
             cur.execute("""
                 INSERT INTO search_results
-                (query,title,url,snippet,engine,domain,relevance_score)
-                VALUES(?,?,?,?,?,?,0)
-            """, (query, title, normalized, snippet, engine, domain))
+                (query,title,url,snippet,engine,domain,relevance_score,relevance_reason)
+                VALUES(?,?,?,?,?,?,?,?)
+            """, (query, title, normalized, snippet, engine, domain, score, reason))
             result_id = cur.lastrowid
         else:
             result_id = row[0]
+            if score > (row[1] or 0):
+                cur.execute("""
+                    UPDATE search_results
+                    SET relevance_score=?, relevance_reason=?
+                    WHERE id=?
+                """, (score, reason, result_id))
 
         cur.execute("""
             INSERT OR IGNORE INTO result_sources(result_id,engine,query)
@@ -175,6 +219,7 @@ def save(query, title, url, snippet, engine):
         raise
     finally:
         con.close()
+
 
 def parse_feed(response):
     feed = feedparser.parse(response.content)
