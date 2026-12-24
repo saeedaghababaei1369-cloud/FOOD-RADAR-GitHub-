@@ -291,6 +291,13 @@ def connect():
         UPDATE search_runs SET started_at = CURRENT_TIMESTAMP
         WHERE started_at IS NULL OR started_at = ''
     """)
+    con.execute("""
+        UPDATE search_results
+        SET quality_status='review',
+            quality_reason='news_aggregator_requires_original_source'
+        WHERE lower(COALESCE(domain,''))='news.google.com'
+          AND quality_status='high_potential'
+    """)
     con.commit()
     return con
 
