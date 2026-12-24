@@ -1,0 +1,6 @@
+data/
+*.db
+*.jsonl
+*.zip
+__pycache__/
+*.pyc
