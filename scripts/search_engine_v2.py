@@ -23,13 +23,38 @@ TRACKING_KEYS = {
     "ref_src"
 }
 
-PRODUCT_TERMS = [
-    "شکر", "قند", "شکر خام", "شکر سفید", "شکر تصفیه", "شکر برزیلی",
-    "نیشکر", "قند و شکر", "sugar", "raw sugar", "refined sugar",
-    "white sugar", "cane sugar", "brown sugar", "sucrose", "icumsa",
-    "icumsa 45", "icumsa45", "vhp", "vvhp", "crystal sugar",
-    "açúcar", "acucar", "azúcar", "sucre", "سكر", "السكر"
-]
+PRODUCT_CATEGORIES = {
+    "sugar": ["شکر", "قند", "شکر خام", "شکر سفید", "شکر تصفیه", "شکر برزیلی",
+        "نیشکر", "قند و شکر", "sugar", "raw sugar", "refined sugar",
+        "white sugar", "cane sugar", "brown sugar", "sucrose", "icumsa",
+        "icumsa 45", "icumsa45", "vhp", "vvhp", "crystal sugar",
+        "açúcar", "acucar", "azúcar", "sucre", "سكر", "السكر"],
+    "rice": ["برنج", "برنج ایرانی", "برنج پاکستانی", "برنج هندی", "rice", "basmati", "paddy"],
+    "wheat": ["گندم", "wheat", "durum wheat", "soft wheat"],
+    "flour": ["آرد", "آرد گندم", "flour", "wheat flour"],
+    "vegetable_oil": ["روغن خوراکی", "روغن آفتابگردان", "روغن سویا", "روغن پالم",
+        "vegetable oil", "sunflower oil", "soybean oil", "palm oil", "canola oil"],
+    "corn": ["ذرت", "ذرت دامی", "ذرت شیرین", "corn", "maize"],
+    "soybean": ["سویا", "دانه سویا", "کنجاله سویا", "soybean", "soy meal"],
+    "lentils": ["عدس", "lentil", "lentils"],
+    "beans": ["لوبیا", "لوبیا چیتی", "لوبیا قرمز", "beans", "kidney beans"],
+    "chickpeas": ["نخود", "chickpea", "chickpeas"],
+    "milk_powder": ["پودر شیر", "شیر خشک", "milk powder", "skimmed milk powder", "dairy powder"],
+    "poultry": ["مرغ", "گوشت مرغ", "chicken", "poultry"],
+    "tomato_paste": ["رب گوجه", "رب گوجه فرنگی", "tomato paste"],
+}
+PRODUCT_TERMS = list(dict.fromkeys(
+    term for terms in PRODUCT_CATEGORIES.values() for term in terms
+))
+
+def detect_product_category(text):
+    text = (text or "").lower()
+    matches = []
+    for category, terms in PRODUCT_CATEGORIES.items():
+        hits = [term for term in terms if _term_present(text, term)]
+        if hits:
+            matches.append((len(hits), category))
+    return max(matches)[1] if matches else None
 TRADE_TERMS = [
     "فروش", "خرید", "قیمت", "عمده", "تناژ", "هر تن", "تن در",
     "کیلو", "بارگیری", "انبار", "کارخانه", "واردات", "تامین",
@@ -271,6 +296,8 @@ def save(query, title, url, snippet, engine):
         # duplicate that happened to be discovered later.
         best_title = title if row is None or score > (row[1] or 0) else row[2]
         best_snippet = snippet if row is None or score > (row[1] or 0) else row[3]
+        best_text = f"{best_title or ''} {best_snippet or ''} {normalized}"
+        product_category = detect_product_category(best_text)
         quality, category = classify_result(
             best_title, best_snippet, normalized, effective_score
         )
@@ -278,7 +305,7 @@ def save(query, title, url, snippet, engine):
             UPDATE search_results
             SET quality_status=?, product_category=?, quality_reason=?
             WHERE id=?
-        """, (quality, "sugar", category, result_id))
+        """, (quality, product_category, category, result_id))
 
         cur.execute("""
             INSERT OR IGNORE INTO result_sources(result_id,engine,query)
