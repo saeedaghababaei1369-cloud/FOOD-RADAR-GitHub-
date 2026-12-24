@@ -330,5 +330,14 @@ class DatabaseTests(unittest.TestCase):
         self.assertIn("FOB Santos", text)
         self.assertIn("USD 520", text)
 
+    def test_google_news_aggregator_is_review_not_verified_supplier(self):
+        status, reason = classify_result(
+            "Brazilian sugar exporter bulk supplier offer",
+            "Wholesale supplier quotation for sugar",
+            "https://news.google.com/rss/articles/example", 40
+        )
+        self.assertEqual(status, "review")
+        self.assertEqual(reason, "news_aggregator_requires_original_source")
+
 if __name__ == "__main__":
     unittest.main()
