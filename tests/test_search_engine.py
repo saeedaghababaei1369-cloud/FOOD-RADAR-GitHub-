@@ -6,7 +6,7 @@ from scripts.database import initialize
 from bs4 import BeautifulSoup
 from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch)
 from scripts.search_engine_v2 import (
-    ACTIVE_ENGINES, canonical, save, score_result, classify_result
+    ACTIVE_ENGINES, canonical, save, score_result, classify_result, detect_product_category
 )
 
 
@@ -202,6 +202,18 @@ class DatabaseTests(unittest.TestCase):
             self.assertIn("500", row[2])
             con.close()
     
+
+    def test_detects_multiple_food_product_categories(self):
+        cases = {
+            "Bulk basmati rice exporter": "rice",
+            "فروش روغن آفتابگردان عمده": "vegetable_oil",
+            "yellow corn maize supplier": "corn",
+            "فروش عدس و نخود تناژ": "lentils",
+            "skimmed milk powder bulk": "milk_powder",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(detect_product_category(text), expected)
 
 if __name__ == "__main__":
     unittest.main()
