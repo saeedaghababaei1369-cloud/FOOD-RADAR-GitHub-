@@ -2,6 +2,7 @@ name: FOOD RADAR scheduled collection
 
 on:
   schedule:
+    - cron: "0 10 * * *"
     - cron: "0 11 * * *"
   workflow_dispatch:
 
@@ -20,12 +21,26 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Run only at 12:00 Europe/Berlin
+        id: local_time
+        if: github.event_name == 'schedule'
+        run: |
+          local_hour="$(TZ=Europe/Berlin date +%H)"
+          if [ "$local_hour" = "12" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping duplicate UTC schedule; local Berlin time is $local_hour:00."
+          fi
+
       - name: Set up Python
+        if: steps.local_time.outputs.run != 'false'
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
       - name: Restore rolling database
+        if: steps.local_time.outputs.run != 'false'
         uses: actions/cache@v4
         with:
           path: data/radar.db*
@@ -34,21 +49,25 @@ jobs:
             food-radar-db-
 
       - name: Install dependencies
+        if: steps.local_time.outputs.run != 'false'
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Initialize and migrate database
+        if: steps.local_time.outputs.run != 'false'
         run: python scripts/database.py
 
       - name: Search public supplier sources
+        if: steps.local_time.outputs.run != 'false'
         run: python scripts/search_engine_v2.py
 
       - name: Extract newly discovered public pages
+        if: steps.local_time.outputs.run != 'false'
         run: python scripts/page_extractor.py
 
       - name: Generate collection summary
-        if: always()
+        if: always() && steps.local_time.outputs.run != 'false'
         run: |
           if [ -f data/radar.db ]; then
             python scripts/report_summary.py
@@ -56,7 +75,7 @@ jobs:
           fi
 
       - name: Upload database and summary
-        if: always()
+        if: always() && steps.local_time.outputs.run != 'false'
         uses: actions/upload-artifact@v4
         with:
           name: food-radar-data-${{ github.run_id }}
