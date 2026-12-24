@@ -1,10 +1,45 @@
-# نمونه عبارت‌های آغازین FOOD RADAR
-# این فایل نمونه است؛ در صورت وجود data/queries.txt، آن فایل اولویت دارد.
-شکر عمده فروشی قیمت امروز ایران
-خرید شکر تناژ مستقیم واردکننده
-فروش شکر برزیلی عمده
-قیمت شکر فله کارخانه ایران
-فروش قند و شکر عمده بدون واسطه
-واردات شکر برزیل تامین کننده ایران
-sugar wholesale supplier Iran
-Brazilian raw sugar bulk supplier Iran
+# FOOD RADAR | عبارت‌های نمونه برای کشف فروشنده و تأمین‌کننده شکر
+# برای تنظیم محلی، این فایل را به data/queries.txt کپی و ویرایش کنید.
+# ایران: فروش عمده و قیمت
+شکر عمده فروشی قیمت روز ایران
+قیمت شکر عمده امروز هر کیلو تومان
+فروش شکر تناژ مستقیم کارخانه ایران
+خرید شکر فله تناژ بدون واسطه
+فروش شکر برزیلی عمده ایران
+شکر خام برزیلی واردات قیمت هر تن
+واردکننده شکر برزیل در ایران
+تأمین کننده شکر عمده با تحویل بندرعباس
+فروش شکر سفید صنعتی تناژ
+قیمت شکر کیسه ۵۰ کیلویی عمده
+قیمت شکر فله درب کارخانه
+آگهی فروش شکر عمده انبار تهران
+فروش شکر عمده اصفهان شیراز مشهد تبریز
+شرکت پخش شکر عمده قیمت همکاری
+خریدار شکر تناژ ایران فروشنده
+مزایده فروش شکر عمده ایران
+عرضه شکر دولتی و تنظیم بازار عمده
+شکر وارداتی موجودی انبار فروش فوری
+شکر خام و تصفیه شده عمده فروش
+بورس کالا عرضه شکر قیمت
+# بازارهای B2B و سرنخ فروشنده
+site:buskool.com شکر عمده فروش
+site:divar.ir شکر عمده فروش تناژ
+site:sheypoor.com فروش شکر عمده
+site:telegram.me فروش شکر برزیلی عمده
+site:t.me شکر تناژ قیمت عمده
+site:instagram.com شکر عمده واردکننده
+# انگلیسی: تأمین‌کنندگان و واردات
+sugar wholesale supplier Iran bulk price
+Brazilian raw sugar ICUMSA 45 bulk supplier
+Brazil sugar exporter CIF Bandar Abbas
+white refined sugar 50kg bags wholesale Iran
+sugar importer distributor Iran contact
+bulk sugar stock warehouse Iran
+sugar mill direct factory price Iran
+raw cane sugar shipment Middle East supplier
+sugar tender Iran bulk procurement
+# پرتغالی و عربی برای کشف سرنخ خارجی
+acucar brasileiro exportacao fornecedor atacado
+acucar VHP ICUMSA 45 exportacao preco tonelada
+موردو سكر برازيلي بالجملة مورد ايران
+مورد سكر خام برازيلي تصدير سعر الطن
