@@ -38,6 +38,17 @@ bulk sugar stock warehouse Iran
 sugar mill direct factory price Iran
 raw cane sugar shipment Middle East supplier
 sugar tender Iran bulk procurement
+# دایرکتوری‌های تجارت بین‌المللی و بازارهای B2B
+site:alibaba.com Brazilian ICUMSA 45 sugar bulk supplier
+site:tradekey.com Brazil raw sugar exporter
+site:go4worldbusiness.com sugar supplier Brazil bulk
+site:globalsources.com refined white sugar supplier
+site:ec21.com raw cane sugar ICUMSA 45
+site:tradeindia.com sugar wholesale bulk supplier
+site:europages.com sugar importer wholesaler
+site:iran-tejarat.com فروش شکر عمده تناژ
+site:basalam.com شکر عمده فروش
+site:sanat.ir کارخانه قند فروش شکر
 # پرتغالی و عربی برای کشف سرنخ خارجی
 acucar brasileiro exportacao fornecedor atacado
 acucar VHP ICUMSA 45 exportacao preco tonelada
