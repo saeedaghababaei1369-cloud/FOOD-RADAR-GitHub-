@@ -105,3 +105,49 @@ sugar FOB Santos Brazil exporter stock
 sugar CFR Middle East buyer seller
 sugar tender procurement wholesale Iran
 sugar warehouse stock lot sale metric tonnes
+
+
+# چندکالایی: غلات، حبوبات، روغن و مواد غذایی پایه
+# برنج
+فروش برنج عمده تناژ قیمت هر تن ایران
+تأمین کننده برنج پاکستانی هندی ایرانی عمده
+rice wholesale bulk supplier Iran price per metric ton
+basmati rice exporter supplier FOB CIF quotation
+site:alibaba.com basmati rice bulk supplier
+site:tradekey.com rice exporter wholesale
+# گندم و آرد
+فروش گندم خوراکی و دامی تناژ قیمت عمده
+خرید گندم عمده کارخانه آرد تأمین کننده
+wheat bulk supplier exporter price metric ton
+milling wheat exporter FOB CIF offer
+wheat flour wholesale manufacturer bulk price
+site:go4worldbusiness.com wheat supplier exporter
+# روغن خوراکی
+فروش روغن خوراکی عمده بشکه و فله قیمت
+واردکننده روغن آفتابگردان سویا پالم عمده
+vegetable cooking oil bulk supplier exporter price
+sunflower oil soybean oil palm oil wholesale quotation
+edible oil 20L  drums bulk supplier CIF
+site:alibaba.com sunflower oil bulk supplier
+# ذرت و سویا
+فروش ذرت دامی تناژ قیمت عمده واردکننده
+کنجاله سویا و دانه سویا فروش عمده تناژ
+yellow corn maize bulk exporter supplier price
+soybean meal bulk supplier metric ton quotation
+site:tradekey.com maize corn exporter supplier
+# حبوبات
+فروش عدس نخود لوبیا عمده تناژ قیمت
+واردکننده حبوبات عمده تأمین مستقیم
+lentils chickpeas kidney beans wholesale bulk supplier
+pulses exporter supplier price metric ton FOB CIF
+site:go4worldbusiness.com lentils chickpeas supplier
+# لبنیات و پروتئین
+فروش شیر خشک صنعتی عمده قیمت تناژ
+پودر شیر کم چرب واردکننده عمده تأمین کننده
+skimmed milk powder bulk exporter supplier price
+milk powder wholesale supplier metric ton quotation
+فروش مرغ منجمد عمده واردکننده قیمت
+frozen chicken poultry bulk exporter wholesale supplier
+# رب و فرآورده‌های غذایی
+فروش رب گوجه فرنگی عمده بشکه‌ای و فله
+tomato paste bulk supplier exporter aseptic drums price
