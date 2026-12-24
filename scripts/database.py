@@ -5,10 +5,16 @@ BASE = Path(__file__).resolve().parents[1]
 DB = BASE / "data" / "radar.db"
 
 
+def ensure_column(con, table, column, definition):
+    columns = {row[1] for row in con.execute(f"PRAGMA table_info({table})")}
+    if column not in columns:
+        con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
 def initialize(db_path=DB):
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(str(db_path))
+    con = sqlite3.connect(str(db_path), timeout=30)
     con.execute("PRAGMA journal_mode=WAL")
     con.execute("PRAGMA foreign_keys=ON")
     con.executescript("""
@@ -26,7 +32,7 @@ def initialize(db_path=DB):
         id INTEGER PRIMARY KEY,
         query TEXT,
         title TEXT,
-        url TEXT NOT NULL UNIQUE,
+        url TEXT NOT NULL,
         snippet TEXT,
         engine TEXT,
         domain TEXT,
@@ -87,7 +93,32 @@ def initialize(db_path=DB):
         source_url TEXT,
         observed_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
+    """)
 
+    # Upgrade older databases in place without deleting collected records.
+    for column, definition in (
+        ("query", "TEXT"), ("title", "TEXT"), ("url", "TEXT"),
+        ("snippet", "TEXT"), ("engine", "TEXT"), ("domain", "TEXT"),
+        ("relevance_score", "INTEGER DEFAULT 0"),
+        ("relevance_reason", "TEXT"), ("found_at", "TEXT")
+    ):
+        ensure_column(con, "search_results", column, definition)
+    for column, definition in (
+        ("query", "TEXT"), ("source", "TEXT"),
+        ("results_count", "INTEGER DEFAULT 0"),
+        ("started_at", "TEXT"), ("notes", "TEXT")
+    ):
+        ensure_column(con, "search_runs", column, definition)
+
+    con.execute("""
+        UPDATE search_results SET found_at = CURRENT_TIMESTAMP
+        WHERE found_at IS NULL OR found_at = ''
+    """)
+    con.execute("""
+        UPDATE search_runs SET started_at = CURRENT_TIMESTAMP
+        WHERE started_at IS NULL OR started_at = ''
+    """)
+    con.executescript("""
     CREATE INDEX IF NOT EXISTS idx_product ON observations(product);
     CREATE INDEX IF NOT EXISTS idx_price ON observations(price);
     CREATE INDEX IF NOT EXISTS idx_seller ON observations(seller);
