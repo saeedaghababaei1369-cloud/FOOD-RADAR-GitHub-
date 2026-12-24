@@ -6,7 +6,7 @@ from scripts.database import initialize
 from bs4 import BeautifulSoup
 from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch)
 from scripts.search_engine_v2 import (
-    ACTIVE_ENGINES, canonical, save, score_result, classify_result, detect_product_category
+    ACTIVE_ENGINES, canonical, save, score_result, classify_result, detect_product_category, bing_html
 )
 
 
@@ -225,6 +225,18 @@ class DatabaseTests(unittest.TestCase):
         toman = next(item for item in parsed if item["currency"] == "IRR_TOMAN")
         self.assertEqual(toman["amount"], 45000)
         self.assertEqual(toman["unit"], "kg")
+
+    def test_bing_html_fallback_extracts_external_links_without_headings(self):
+        from types import SimpleNamespace
+        response = SimpleNamespace(
+            text='<html><body><div><a href="https://supplier.example.com/sugar">Brazilian sugar wholesale supplier</a><p>Bulk offer FOB price per metric ton</p></div></body></html>',
+            status_code=200,
+            headers={"Content-Type": "text/html"},
+            content=b"x",
+        )
+        results = bing_html(response)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0][1], "https://supplier.example.com/sugar")
 
 if __name__ == "__main__":
     unittest.main()
