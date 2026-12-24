@@ -33,7 +33,7 @@ def public_http_url(url):
         if parsed.scheme not in ("http", "https") or not parsed.hostname:
             return False
         host = parsed.hostname.lower().rstrip(".")
-        if host in {"localhost"} or host.endswith((".localhost", ".local", ".internal")):
+        if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
             return False
         try:
             addresses = {ipaddress.ip_address(host)}
@@ -56,9 +56,7 @@ def safe_get(url, session):
     for _ in range(MAX_REDIRECTS + 1):
         if not public_http_url(current):
             raise ValueError("blocked_non_public_or_invalid_url")
-        response = session.get(
-            current, timeout=TIMEOUT, allow_redirects=False
-        )
+        response = session.get(current, timeout=TIMEOUT, allow_redirects=False)
         if response.status_code not in (301, 302, 303, 307, 308):
             return response
         location = response.headers.get("Location")
@@ -90,6 +88,73 @@ def robots_allowed(url, session):
         return False
 
 
+def extract_structured_data(soup):
+    """Read public Product, Offer and Organization facts from JSON-LD markup."""
+    products, sellers, offers = [], [], []
+
+    def add_unique(target, value):
+        value = str(value).strip() if value is not None else ""
+        if value and value not in target:
+            target.append(value)
+
+    def walk(node):
+        if isinstance(node, list):
+            for item in node:
+                walk(item)
+            return
+        if not isinstance(node, dict):
+            return
+
+        types = node.get("@type", [])
+        if isinstance(types, str):
+            types = [types]
+        types = {str(item).lower() for item in types}
+
+        if "product" in types:
+            add_unique(products, node.get("name"))
+        if types.intersection({
+            "organization", "localbusiness", "store", "corporation",
+            "wholesalestore", "foodestablishment"
+        }):
+            add_unique(sellers, node.get("name"))
+
+        seller = node.get("seller")
+        if isinstance(seller, dict):
+            add_unique(sellers, seller.get("name"))
+        elif isinstance(seller, str):
+            add_unique(sellers, seller)
+
+        if "offer" in types or "aggregateoffer" in types:
+            price = node.get("price", node.get("lowPrice"))
+            if price is not None:
+                offers.append({
+                    "price": str(price),
+                    "currency": node.get("priceCurrency", ""),
+                    "availability": node.get("availability", ""),
+                    "seller": (
+                        seller.get("name", "") if isinstance(seller, dict)
+                        else seller or ""
+                    ),
+                })
+
+        for value in node.values():
+            if isinstance(value, (dict, list)):
+                walk(value)
+
+    for script in soup.select('script[type="application/ld+json"]'):
+        raw = script.string or script.get_text()
+        try:
+            walk(json.loads(raw))
+        except (json.JSONDecodeError, TypeError):
+            continue
+
+    return {
+        "products": products[:30],
+        "sellers": sellers[:30],
+        "offers": offers[:50],
+    }
+
+
 def ensure_schema(con):
     con.execute("""
         CREATE TABLE IF NOT EXISTS page_fetches (
@@ -102,33 +167,44 @@ def ensure_schema(con):
             keywords TEXT,
             excerpt TEXT,
             status TEXT,
-            fetched_at TEXT DEFAULT CURRENT_TIMESTAMP
+            fetched_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            seller TEXT,
+            products TEXT,
+            structured_offers TEXT
         )
     """)
+    columns = {row[1] for row in con.execute("PRAGMA table_info(page_fetches)")}
+    for name in ("seller", "products", "structured_offers"):
+        if name not in columns:
+            con.execute(f"ALTER TABLE page_fetches ADD COLUMN {name} TEXT")
     con.commit()
 
 
 def store_fetch(con, url, status, result=None):
     parsed = urlparse(url)
+    result = result or {}
     con.execute("""
         INSERT OR REPLACE INTO page_fetches
-        (url,domain,title,prices,phones,keywords,excerpt,status,fetched_at)
-        VALUES (?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
+        (url,domain,title,prices,phones,keywords,excerpt,status,fetched_at,
+         seller,products,structured_offers)
+        VALUES (?,?,?,?,?,?,?, ?,CURRENT_TIMESTAMP,?,?,?)
     """, (
         url,
         parsed.netloc,
-        (result or {}).get("title", ""),
-        json.dumps((result or {}).get("prices", []), ensure_ascii=False),
-        json.dumps((result or {}).get("phones", []), ensure_ascii=False),
-        json.dumps((result or {}).get("keywords", []), ensure_ascii=False),
-        (result or {}).get("excerpt", ""),
+        result.get("title", ""),
+        json.dumps(result.get("prices", []), ensure_ascii=False),
+        json.dumps(result.get("phones", []), ensure_ascii=False),
+        json.dumps(result.get("keywords", []), ensure_ascii=False),
+        result.get("excerpt", ""),
         status,
+        result.get("seller", ""),
+        json.dumps(result.get("products", []), ensure_ascii=False),
+        json.dumps(result.get("structured_offers", []), ensure_ascii=False),
     ))
     con.commit()
 
 
 def extract_page(url, session):
-    parsed = urlparse(url)
     if not public_http_url(url):
         return None, "blocked_non_public_or_invalid_url"
     if not robots_allowed(url, session):
@@ -146,6 +222,21 @@ def extract_page(url, session):
     response.encoding = response.apparent_encoding
     soup = BeautifulSoup(response.text, "html.parser")
     title = soup.title.get_text(" ", strip=True) if soup.title else ""
+    structured = extract_structured_data(soup)
+
+    site_name = ""
+    for selector in (
+        'meta[property="og:site_name"]',
+        'meta[name="application-name"]',
+        'meta[name="author"]',
+    ):
+        tag = soup.select_one(selector)
+        if tag and tag.get("content"):
+            site_name = tag["content"].strip()
+            if site_name:
+                break
+    seller = structured["sellers"][0] if structured["sellers"] else site_name
+
     for tag in soup(["script", "style", "noscript", "svg"]):
         tag.decompose()
     page_text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
@@ -170,6 +261,9 @@ def extract_page(url, session):
         "url": final_url,
         "domain": urlparse(final_url).netloc,
         "title": title,
+        "seller": seller,
+        "products": structured["products"],
+        "structured_offers": structured["offers"],
         "prices": prices,
         "phones": phones,
         "keywords": keywords,
@@ -205,8 +299,12 @@ def main():
             result, reason = extract_page(url, session)
             if result:
                 store_fetch(con, url, "http_200", result)
-                print("ذخیره شد؛ قیمت احتمالی:", len(result["prices"]),
-                      "| تلفن احتمالی:", len(result["phones"]))
+                print(
+                    "ذخیره شد؛ فروشنده:", result["seller"] or "نامشخص",
+                    "| محصول ساختاریافته:", len(result["products"]),
+                    "| قیمت متنی:", len(result["prices"]),
+                    "| تلفن احتمالی:", len(result["phones"])
+                )
             else:
                 store_fetch(con, url, reason)
                 print("ثبت وضعیت:", reason)
