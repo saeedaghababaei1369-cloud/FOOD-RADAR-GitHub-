@@ -272,7 +272,7 @@ def extract_page(url, session):
         "products": structured["products"],
         "structured_offers": structured["offers"],
         "prices": prices,
-        "normalized_prices": [item for raw in prices for item in normalize_price_evidence(raw)],
+        "normalized_prices": normalize_price_evidence(clean) + [\n            item for offer in structured["offers"]\n            for item in normalize_price_evidence(\n                f"{offer.get('currency', '')} {offer.get('price', '')}"\n            )\n        ],
         "phones": phones,
         "keywords": keywords,
         "excerpt": page_text[:5000],
