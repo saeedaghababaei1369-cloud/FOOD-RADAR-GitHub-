@@ -85,6 +85,29 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(status, "high_potential")
         self.assertEqual(reason, "product_and_trade_intent")
 
+    def test_multilingual_icumsa_and_trade_scoring(self):
+        score, reason, domain = score_result(
+            "Brazilian ICUMSA 45 VHP sugar exporter",
+            "Bulk quotation FOB Santos, 12,500 metric tons",
+            "https://exporter.example.com/offer/45"
+        )
+        self.assertGreaterEqual(score, 12)
+        self.assertIn("icumsa", reason.lower())
+        status, _ = classify_result(
+            "Brazilian ICUMSA 45 VHP sugar exporter",
+            "Bulk quotation FOB Santos, 12,500 metric tons",
+            "https://exporter.example.com/offer/45", score
+        )
+        self.assertEqual(status, "high_potential")
+
+    def test_short_english_tokens_do_not_create_false_positive(self):
+        score, _, _ = score_result(
+            "Ten years of research about a sugar substitute",
+            "Content about sports and university education",
+            "https://example.com/article"
+        )
+        self.assertLessEqual(score, 0)
+
     def test_does_not_promote_incidental_keyword_match(self):
         status, reason = classify_result(
             "مقاله آموزشی درباره شکر", "اطلاعات عمومی و دستور تهیه",
