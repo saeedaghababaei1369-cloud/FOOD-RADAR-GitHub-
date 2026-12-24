@@ -110,10 +110,10 @@ def classify_result(title, snippet, url, score):
         return "irrelevant", "unrelated_topic:" + ",".join(negatives[:3])
     if products and trade and score >= 12:
         return "high_potential", "product_and_trade_intent"
-    if products and (trade or score >= 5):
+    if products and score >= 5:
         return "review", "product_match_requires_supplier_verification"
     if products:
-        return "review", "product_match_without_clear_trade_intent"
+        return "low_relevance", "product_mention_without_trade_evidence"
     return "low_relevance", "no_reliable_product_match"
 
 
