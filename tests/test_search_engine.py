@@ -188,7 +188,9 @@ class DatabaseTests(unittest.TestCase):
                 )
             """)
             ensure_schema(con)
-            store_fetch(con, "https://example.com/sugar", "http_200", {
+            store_fetch(con, "https://news.example.com/redirect/1", "http_200", {
+                "url": "https://publisher.example/sugar-offer",
+                "domain": "publisher.example",
                 "title": "Bulk sugar",
                 "seller": "Example Exporter",
                 "products": ["Brazilian sugar"],
@@ -201,15 +203,20 @@ class DatabaseTests(unittest.TestCase):
                 "commercial_terms": {"incoterms": ["FOB"], "ports": ["Santos"]},
             })
             row = con.execute(
-                "SELECT seller,products,structured_offers,normalized_prices,commercial_terms FROM page_fetches"
+                "SELECT domain,seller,products,structured_offers,normalized_prices,commercial_terms FROM page_fetches"
             ).fetchone()
-            self.assertEqual(row[0], "Example Exporter")
-            self.assertIn("Brazilian sugar", row[1])
-            self.assertIn("500", row[2])
-            self.assertIn("metric_ton", row[3])
-            self.assertIn("FOB", row[4])
+            self.assertEqual(row[0], "publisher.example")
+            self.assertEqual(row[1], "Example Exporter")
+            self.assertIn("Brazilian sugar", row[2])
+            self.assertIn("500", row[3])
+            self.assertIn("metric_ton", row[4])
+            self.assertIn("FOB", row[5])
             self.assertEqual(con.execute("SELECT COUNT(*) FROM price_evidence").fetchone()[0], 1)
             self.assertEqual(con.execute("SELECT COUNT(*) FROM price_history").fetchone()[0], 1)
+            self.assertEqual(
+                con.execute("SELECT url FROM price_evidence").fetchone()[0],
+                "https://publisher.example/sugar-offer"
+            )
             con.close()
     
 
