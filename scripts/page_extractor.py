@@ -315,12 +315,14 @@ def extract_commercial_terms(text):
             "Iran", "United Arab Emirates"
         ) if re.search(r"\b" + re.escape(name) + r"\b", clean, re.I)
     ]
-    return {
+    result = {
         "incoterms": incoterms,
         "minimum_orders": minimum_orders[:20],
         "ports": ports,
         "origin_country_mentions": countries,
     }
+    return result if any(result.values()) else {}
+
 
 def extract_page(url, session):
     if not public_http_url(url):
