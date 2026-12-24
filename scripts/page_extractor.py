@@ -183,6 +183,32 @@ def ensure_schema(con):
     for name in ("seller", "products", "structured_offers", "normalized_prices"):
         if name not in columns:
             con.execute(f"ALTER TABLE page_fetches ADD COLUMN {name} TEXT")
+    con.executescript("""
+        CREATE TABLE IF NOT EXISTS price_evidence (
+            id INTEGER PRIMARY KEY,
+            url TEXT NOT NULL,
+            seller TEXT,
+            product TEXT,
+            amount REAL NOT NULL,
+            currency TEXT NOT NULL,
+            unit TEXT,
+            packaging TEXT,
+            raw_evidence TEXT NOT NULL,
+            confidence REAL,
+            observed_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(url, amount, currency, unit, packaging, raw_evidence)
+        );
+        CREATE TABLE IF NOT EXISTS price_history (
+            id INTEGER PRIMARY KEY,
+            product TEXT NOT NULL,
+            seller TEXT,
+            price REAL,
+            currency TEXT,
+            unit TEXT,
+            source_url TEXT,
+            observed_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
     con.commit()
 
 
@@ -208,6 +234,35 @@ def store_fetch(con, url, status, result=None):
         json.dumps(result.get("structured_offers", []), ensure_ascii=False),
         json.dumps(result.get("normalized_prices", []), ensure_ascii=False),
     ))
+    for item in result.get("normalized_prices", []):
+        amount = item.get("amount")
+        currency = item.get("currency")
+        raw_evidence = item.get("raw_evidence") or ""
+        if amount is None or not currency or not raw_evidence:
+            continue
+        product = (result.get("products") or [result.get("title", "")])[0]
+        seller = result.get("seller", "")
+        con.execute("""
+            INSERT OR IGNORE INTO price_evidence
+            (url,seller,product,amount,currency,unit,packaging,raw_evidence,confidence)
+            VALUES(?,?,?,?,?,?,?,?,?)
+        """, (
+            url, seller, product, amount, currency, item.get("unit"),
+            item.get("packaging"), raw_evidence, item.get("confidence")
+        ))
+        if product and item.get("unit"):
+            con.execute("""
+                INSERT INTO price_history(product,seller,price,currency,unit,source_url)
+                SELECT ?,?,?,?,?,?
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM price_history
+                    WHERE source_url=? AND product=? AND price=? AND currency=?
+                      AND COALESCE(unit,'')=COALESCE(?,'')
+                )
+            """, (
+                product, seller, amount, currency, item.get("unit"), url,
+                url, product, amount, currency, item.get("unit")
+            ))
     con.commit()
 
 
