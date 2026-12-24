@@ -3,7 +3,8 @@ import unittest
 from pathlib import Path
 
 from scripts.database import initialize
-from scripts.page_extractor import public_http_url
+from bs4 import BeautifulSoup
+from scripts.page_extractor import public_http_url, extract_structured_data
 from scripts.search_engine_v2 import (
     ACTIVE_ENGINES, canonical, save, score_result
 )
@@ -84,6 +85,28 @@ class DatabaseTests(unittest.TestCase):
         self.assertFalse(public_http_url("http://localhost/"))
         self.assertFalse(public_http_url("file:///etc/passwd"))
         self.assertFalse(public_http_url("http://192.168.1.1/"))
+
+    def test_extracts_jsonld_product_seller_and_offer(self):
+        soup = BeautifulSoup("""
+        <script type="application/ld+json">
+        {
+          "@context": "https://schema.org",
+          "@type": "Product",
+          "name": "Brazilian Refined Sugar",
+          "offers": {
+            "@type": "Offer",
+            "price": "520",
+            "priceCurrency": "USD",
+            "seller": {"@type": "Organization", "name": "Example Sugar Export"}
+          }
+        }
+        </script>
+        """, "html.parser")
+        data = extract_structured_data(soup)
+        self.assertIn("Brazilian Refined Sugar", data["products"])
+        self.assertIn("Example Sugar Export", data["sellers"])
+        self.assertEqual(data["offers"][0]["price"], "520")
+        self.assertEqual(data["offers"][0]["currency"], "USD")
     
 
 if __name__ == "__main__":
