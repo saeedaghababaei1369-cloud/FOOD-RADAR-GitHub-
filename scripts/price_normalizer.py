@@ -75,9 +75,12 @@ def normalize_price_evidence(raw_text):
                     unit_candidates.append((distance, unit_name))
             unit = min(unit_candidates, default=(None, None), key=lambda item: item[0])[1]
             packaging = None
-            pack = re.search(r"\b(\d{1,4})\s*(kg|公斤)\s*(?:bag|bags|sack)?\b", evidence, re.I)
+            pack = re.search(
+                r"\b(\d{1,4})\s*(kg|公斤)\s*(?:bag|bags|sack)?\b|کیسه\s*(\d{1,4})\s*کیلویی",
+                evidence, re.I
+            )
             if pack:
-                packaging = f"{pack.group(1)}kg"
+                packaging = f"{pack.group(1) or pack.group(3)}kg"
             confidence = 0.92 if unit else 0.72
             item = {
                 "amount": amount,
