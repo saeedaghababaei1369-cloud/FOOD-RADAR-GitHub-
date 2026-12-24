@@ -193,13 +193,18 @@ class DatabaseTests(unittest.TestCase):
                 "seller": "Example Exporter",
                 "products": ["Brazilian sugar"],
                 "structured_offers": [{"price": "500", "currency": "USD"}],
+                "normalized_prices": [{
+                    "amount": 500, "currency": "USD",
+                    "unit": "metric_ton", "confidence": 0.92
+                }],
             })
             row = con.execute(
-                "SELECT seller,products,structured_offers FROM page_fetches"
+                "SELECT seller,products,structured_offers,normalized_prices FROM page_fetches"
             ).fetchone()
             self.assertEqual(row[0], "Example Exporter")
             self.assertIn("Brazilian sugar", row[1])
             self.assertIn("500", row[2])
+            self.assertIn("metric_ton", row[3])
             con.close()
     
 
