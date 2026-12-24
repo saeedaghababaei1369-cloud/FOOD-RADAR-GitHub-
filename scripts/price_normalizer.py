@@ -1,0 +1,77 @@
+"""Conservative extraction of explicit public food-price evidence.
+
+No currency conversion or unit conversion is performed unless the source states
+both currency and unit. Raw evidence is always retained.
+"""
+import re
+
+DIGIT_MAP = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+NUMBER = r"(?:\d{1,3}(?:[,٬ ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
+CURRENCY = {
+    "$": "USD", "US$": "USD", "USD": "USD",
+    "€": "EUR", "EUR": "EUR",
+    "تومان": "IRR_TOMAN", "تومن": "IRR_TOMAN",
+    "ریال": "IRR",
+}
+UNIT_PATTERNS = [
+    (r"(?:/\s*mt\b|\bper\s+metric\s+ton\b|\bmetric\s+ton(?:ne)?\b|هر\s*تن|/\s*ton\b)", "metric_ton"),
+    (r"(?:/\s*kg\b|\bper\s+kg\b|هر\s*کیلو(?:گرم)?|/\s*کیلو(?:گرم)?)", "kg"),
+    (r"(?:\b50\s*kg\s*(?:bag|bags|sack)\b|کیسه\s*۵۰\s*کیلویی)", "50kg_bag"),
+    (r"(?:\b25\s*kg\s*(?:bag|bags|sack)\b|کیسه\s*۲۵\s*کیلویی)", "25kg_bag"),
+    (r"(?:\bper\s+liter\b|/\s*l\b|هر\s*لیتر)", "liter"),
+]
+
+
+def _amount(raw):
+    value = raw.replace(" ", "").replace("٬", "").replace(",", "")
+    # Treat a lone comma followed by 1-2 digits as decimal punctuation.
+    if re.fullmatch(r"\d+\.\d{1,2}", value):
+        pass
+    elif re.fullmatch(r"\d+\.\d{3}", value):
+        value = value.replace(".", "")
+    try:
+        return float(value)
+    except ValueError:
+        return None
+
+
+def normalize_price_evidence(raw_text):
+    """Return explicit price observations; preserve source wording and uncertainty."""
+    text = (raw_text or "").translate(DIGIT_MAP)
+    results = []
+    currency_tokens = sorted(CURRENCY, key=len, reverse=True)
+    currency_re = "|".join(re.escape(x) for x in currency_tokens)
+    patterns = [
+        re.compile(rf"(?P<currency>{currency_re})\s*(?P<amount>{NUMBER})", re.I),
+        re.compile(rf"(?P<amount>{NUMBER})\s*(?P<currency>{currency_re})", re.I),
+    ]
+    for pattern in patterns:
+        for match in pattern.finditer(text):
+            amount = _amount(match.group("amount"))
+            token = match.group("currency")
+            currency = CURRENCY.get(token, CURRENCY.get(token.upper()))
+            if amount is None or amount <= 0 or not currency:
+                continue
+            start, end = match.span()
+            evidence = text[max(0, start - 45):min(len(text), end + 65)].strip()
+            unit = None
+            for unit_pattern, unit_name in UNIT_PATTERNS:
+                if re.search(unit_pattern, evidence, re.I):
+                    unit = unit_name
+                    break
+            packaging = None
+            pack = re.search(r"\b(\d{1,4})\s*(kg|公斤)\s*(?:bag|bags|sack)?\b", evidence, re.I)
+            if pack:
+                packaging = f"{pack.group(1)}kg"
+            confidence = 0.92 if unit else 0.72
+            item = {
+                "amount": amount,
+                "currency": currency,
+                "unit": unit,
+                "packaging": packaging,
+                "raw_evidence": evidence,
+                "confidence": confidence,
+            }
+            if item not in results:
+                results.append(item)
+    return results[:50]
