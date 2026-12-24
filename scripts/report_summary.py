@@ -30,11 +30,21 @@ def main():
             match = re.search(rf"(?:^|; )?{key}=(\d+)", notes)
             if match:
                 item["new_urls" if key == "new_unique_urls" else "errors"] += int(match.group(1))
+    quality_counts = {
+        row["quality_status"] or "unreviewed": row["count"]
+        for row in con.execute("""
+            SELECT quality_status, COUNT(*) AS count
+            FROM search_results GROUP BY quality_status
+        """)
+    }
     top = [
         dict(row) for row in con.execute("""
-            SELECT title,url,domain,relevance_score,relevance_reason,found_at
+            SELECT title,url,domain,relevance_score,relevance_reason,
+                   quality_status,quality_reason,found_at
             FROM search_results
-            ORDER BY relevance_score DESC, found_at DESC
+            WHERE quality_status IN ('high_potential','review')
+            ORDER BY CASE quality_status WHEN 'high_potential' THEN 0 ELSE 1 END,
+                     relevance_score DESC, found_at DESC
             LIMIT 30
         """)
     ]
@@ -73,6 +83,8 @@ def main():
         "result_source_links_total": source_total,
         "latest_search_run": latest,
         "engines": dict(engines),
+        "quality_counts": quality_counts,
+        "actionable_candidates": len(top),
         "page_extraction_status": page_stats,
         "top_relevance_results": top,
         "extracted_supplier_pages": extracted_suppliers,
@@ -83,6 +95,8 @@ def main():
         "search_runs_total": run_total,
         "result_source_links_total": source_total,
         "engines": dict(engines),
+        "quality_counts": quality_counts,
+        "actionable_candidates": len(top),
         "page_extraction_status": page_stats,
         "summary_file": str(OUT),
     }, ensure_ascii=False, indent=2))
