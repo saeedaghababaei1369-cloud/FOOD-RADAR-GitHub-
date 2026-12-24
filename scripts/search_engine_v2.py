@@ -70,6 +70,12 @@ def canonical(url):
         return ""
 
 
+def _ensure_column(con, table, column, definition):
+    columns = {row[1] for row in con.execute(f"PRAGMA table_info({table})")}
+    if column not in columns:
+        con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
 def connect():
     DB.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(str(DB), timeout=30)
@@ -80,7 +86,7 @@ def connect():
             id INTEGER PRIMARY KEY,
             query TEXT,
             title TEXT,
-            url TEXT NOT NULL UNIQUE,
+            url TEXT NOT NULL,
             snippet TEXT,
             engine TEXT,
             domain TEXT,
@@ -110,9 +116,29 @@ def connect():
             FOREIGN KEY(result_id) REFERENCES search_results(id)
         )
     """)
+    for column, definition in (
+        ("query", "TEXT"), ("title", "TEXT"), ("url", "TEXT"),
+        ("snippet", "TEXT"), ("engine", "TEXT"), ("domain", "TEXT"),
+        ("relevance_score", "INTEGER DEFAULT 0"),
+        ("relevance_reason", "TEXT"), ("found_at", "TEXT")
+    ):
+        _ensure_column(con, "search_results", column, definition)
+    for column, definition in (
+        ("query", "TEXT"), ("source", "TEXT"),
+        ("results_count", "INTEGER DEFAULT 0"),
+        ("started_at", "TEXT"), ("notes", "TEXT")
+    ):
+        _ensure_column(con, "search_runs", column, definition)
+    con.execute("""
+        UPDATE search_results SET found_at = CURRENT_TIMESTAMP
+        WHERE found_at IS NULL OR found_at = ''
+    """)
+    con.execute("""
+        UPDATE search_runs SET started_at = CURRENT_TIMESTAMP
+        WHERE started_at IS NULL OR started_at = ''
+    """)
     con.commit()
     return con
-
 
 def save(query, title, url, snippet, engine):
     normalized = canonical(url)
