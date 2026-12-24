@@ -6,7 +6,7 @@ from scripts.database import initialize
 from bs4 import BeautifulSoup
 from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch)
 from scripts.search_engine_v2 import (
-    ACTIVE_ENGINES, canonical, save, score_result, classify_result, detect_product_category, bing_html
+    ACTIVE_ENGINES, canonical, save, score_result, classify_result, detect_product_category, bing_html, select_daily_queries
 )
 
 
@@ -242,6 +242,30 @@ class DatabaseTests(unittest.TestCase):
         results = bing_html(response)
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0][1], "https://supplier.example.com/sugar")
+
+    def test_daily_query_rotation_is_bounded_and_category_balanced(self):
+        from datetime import date
+        queries = [
+            "Brazilian sugar wholesale supplier",
+            "Sugar exporter quotation",
+            "rice wholesale supplier",
+            "basmati rice exporter",
+            "wheat bulk supplier",
+            "sunflower oil bulk supplier",
+            "corn maize exporter",
+            "lentils bulk supplier",
+            "soybean meal supplier",
+            "milk powder exporter",
+            "chicken poultry wholesale",
+            "tomato paste bulk supplier",
+        ] * 4
+        day_one = select_daily_queries(queries, day=date(2026, 12, 25), daily_limit=10)
+        day_two = select_daily_queries(queries, day=date(2026, 12, 26), daily_limit=10)
+        self.assertLessEqual(len(day_one), 10)
+        self.assertLessEqual(len(day_two), 10)
+        self.assertNotEqual(day_one, day_two)
+        self.assertTrue(any("sugar" in q.lower() for q in day_one))
+        self.assertTrue(any("rice" in q.lower() for q in day_one))
 
 if __name__ == "__main__":
     unittest.main()
