@@ -41,25 +41,58 @@ TARGET_DOMAINS = [
 
 
 def score_result(title, snippet, url):
-    text = f"{title} {snippet} {url}".lower()
+    """Score commercial intent more heavily than incidental keyword matches."""
+    title_text = (title or "").lower()
+    snippet_text = (snippet or "").lower()
+    url_text = (url or "").lower()
+    text = f"{title_text} {snippet_text} {url_text}"
     score = 0
     reasons = []
-    for word in POSITIVE:
-        if word.lower() in text:
-            score += 2
-            reasons.append("+" + word)
+    title_hits = [w for w in POSITIVE if w.lower() in title_text]
+    body_hits = [w for w in POSITIVE if w.lower() in snippet_text or w.lower() in url_text]
+    for word in title_hits:
+        score += 3
+        reasons.append("+title:" + word)
+    for word in body_hits:
+        score += 1
+        reasons.append("+body:" + word)
+    commercial = ("فروش", "خرید", "قیمت", "عمده", "تناژ", "supplier",
+                  "wholesale", "exporter", "importer", "قیمت همکاری")
+    commercial_hits = [w for w in commercial if w in text]
+    score += min(6, len(commercial_hits) * 2)
+    if commercial_hits:
+        reasons.append("+commercial_intent:" + ",".join(commercial_hits[:5]))
     for word in NEGATIVE:
         if word.lower() in text:
-            score -= 4
+            score -= 6
             reasons.append("-" + word)
-    domain = urlparse(url).netloc.lower()
-    if domain.endswith(".ir"):
-        score += 3
-        reasons.append("+دامنه ایران")
+    domain = (urlparse(url).hostname or "").lower()
     if any(domain == item or domain.endswith("." + item) for item in TARGET_DOMAINS):
-        score += 3
-        reasons.append("+منبع هدف")
-    return score, ",".join(reasons[:12]), domain
+        score += 2
+        reasons.append("+marketplace_domain")
+    if domain.endswith(".ir"):
+        score += 1
+        reasons.append("+iran_domain")
+    return score, ",".join(reasons[:16]), domain
+
+
+def classify_result(title, snippet, url, score):
+    """Keep every discovery, but distinguish actionable commercial leads from noise."""
+    text = f"{title or ''} {snippet or ''} {url or ''}".lower()
+    product_hits = sum(1 for word in ("شکر", "قند", "sugar", "acucar", "سكر", "icumsa")
+                       if word in text)
+    trade_hits = sum(1 for word in ("فروش", "خرید", "قیمت", "عمده", "تناژ",
+                                    "supplier", "wholesale", "exporter", "importer",
+                                    "فروشنده", "واردکننده", "صادرکننده")
+                     if word in text)
+    negative_hits = sum(1 for word in NEGATIVE if word.lower() in text)
+    if negative_hits and score < 5:
+        return "irrelevant", "noise_or_unrelated_topic"
+    if product_hits and trade_hits and score >= 9:
+        return "high_potential", "product_and_trade_intent"
+    if product_hits and score >= 4:
+        return "review", "possible_product_lead"
+    return "low_relevance", "insufficient_product_or_trade_evidence"
 
 
 def canonical(url):
@@ -158,7 +191,9 @@ def connect():
         ("query", "TEXT"), ("title", "TEXT"), ("url", "TEXT"),
         ("snippet", "TEXT"), ("engine", "TEXT"), ("domain", "TEXT"),
         ("relevance_score", "INTEGER DEFAULT 0"),
-        ("relevance_reason", "TEXT"), ("found_at", "TEXT")
+        ("relevance_reason", "TEXT"), ("found_at", "TEXT"),
+        ("quality_status", "TEXT DEFAULT 'unreviewed'"),
+        ("product_category", "TEXT")
     ):
         _ensure_column(con, "search_results", column, definition)
     for column, definition in (
@@ -207,6 +242,13 @@ def save(query, title, url, snippet, engine):
                     SET relevance_score=?, relevance_reason=?
                     WHERE id=?
                 """, (score, reason, result_id))
+
+        quality, category = classify_result(title, snippet, normalized, score)
+        cur.execute("""
+            UPDATE search_results
+            SET quality_status=?, product_category=?
+            WHERE id=?
+        """, (quality, "sugar", result_id))
 
         cur.execute("""
             INSERT OR IGNORE INTO result_sources(result_id,engine,query)
