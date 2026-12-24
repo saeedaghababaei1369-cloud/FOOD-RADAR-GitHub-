@@ -115,7 +115,7 @@ def classify_result(title, snippet, url, score):
     if products:
         return "review", "product_match_without_clear_trade_intent"
     return "low_relevance", "no_reliable_product_match"
-}
+
 
 def canonical(url):
     """Normalize URLs without discarding meaningful product/listing IDs."""
