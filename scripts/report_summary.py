@@ -102,6 +102,23 @@ def main():
                 price_evidence_total = count
             else:
                 price_history_total = count
+    latest_price_observations = []
+    latest_price_evidence = []
+    if price_history_total:
+        latest_price_observations = [
+            dict(row) for row in con.execute("""
+                SELECT product,seller,price,currency,unit,source_url,observed_at
+                FROM price_history ORDER BY observed_at DESC LIMIT 30
+            """)
+        ]
+    if price_evidence_total:
+        latest_price_evidence = [
+            dict(row) for row in con.execute("""
+                SELECT url,seller,product,amount,currency,unit,packaging,
+                       raw_evidence,confidence,observed_at
+                FROM price_evidence ORDER BY observed_at DESC LIMIT 30
+            """)
+        ]
     latest = con.execute(
         "SELECT MAX(started_at) FROM search_runs"
     ).fetchone()[0]
@@ -118,6 +135,8 @@ def main():
         "normalized_price_pages": normalized_price_pages,
         "price_evidence_total": price_evidence_total,
         "price_history_total": price_history_total,
+        "latest_price_observations": latest_price_observations,
+        "latest_price_evidence": latest_price_evidence,
         "actionable_candidates": len(top),
         "page_extraction_status": page_stats,
         "top_relevance_results": top,
