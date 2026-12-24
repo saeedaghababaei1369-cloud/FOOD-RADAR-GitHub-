@@ -176,11 +176,12 @@ def ensure_schema(con):
             seller TEXT,
             products TEXT,
             structured_offers TEXT,
-            normalized_prices TEXT
+            normalized_prices TEXT,
+            commercial_terms TEXT
         )
     """)
     columns = {row[1] for row in con.execute("PRAGMA table_info(page_fetches)")}
-    for name in ("seller", "products", "structured_offers", "normalized_prices"):
+    for name in ("seller", "products", "structured_offers", "normalized_prices", "commercial_terms"):
         if name not in columns:
             con.execute(f"ALTER TABLE page_fetches ADD COLUMN {name} TEXT")
     con.executescript("""
@@ -218,8 +219,8 @@ def store_fetch(con, url, status, result=None):
     con.execute("""
         INSERT OR REPLACE INTO page_fetches
         (url,domain,title,prices,phones,keywords,excerpt,status,fetched_at,
-         seller,products,structured_offers,normalized_prices)
-        VALUES (?,?,?,?,?,?,?, ?,CURRENT_TIMESTAMP,?,?,?,?)
+         seller,products,structured_offers,normalized_prices,commercial_terms)
+        VALUES (?,?,?,?,?,?,?, ?,CURRENT_TIMESTAMP,?,?,?,?,?)
     """, (
         url,
         parsed.netloc,
@@ -233,6 +234,7 @@ def store_fetch(con, url, status, result=None):
         json.dumps(result.get("products", []), ensure_ascii=False),
         json.dumps(result.get("structured_offers", []), ensure_ascii=False),
         json.dumps(result.get("normalized_prices", []), ensure_ascii=False),
+        json.dumps(result.get("commercial_terms", {}), ensure_ascii=False),
     ))
     for item in result.get("normalized_prices", []):
         amount = item.get("amount")
@@ -265,6 +267,60 @@ def store_fetch(con, url, status, result=None):
             ))
     con.commit()
 
+
+
+def extract_commercial_terms(text):
+    """Extract explicit trade conditions without inferring missing contract terms."""
+    clean = digits(text or "")
+    upper = clean.upper()
+    incoterms = sorted(set(re.findall(
+        r"\\b(FOB|CIF|CFR|CPT|CIP|EXW|FCA|DAP|DPU|DDP)\\b", upper
+    )))
+    minimum_orders = []
+    patterns = [
+        re.compile(
+            r"\\b(?:MOQ|MINIMUM ORDER(?: QUANTITY)?)\\s*[:=-]?\\s*"
+            r"([0-9][0-9, .]*)\\s*(METRIC TONS?|MT|TONS?|KG|BAGS?|CONTAINERS?)\\b",
+            re.I
+        ),
+        re.compile(
+            r"حداقل سفارش\\s*[:=-]?\\s*([0-9][0-9, .]*)\\s*"
+            r"(تن|کیلو(?:گرم)?|کیسه|کانتینر)"
+        ),
+    ]
+    for pattern in patterns:
+        for match in pattern.finditer(clean):
+            amount = re.sub(r"[, ]", "", match.group(1).strip())
+            try:
+                value = float(amount)
+            except ValueError:
+                continue
+            minimum_orders.append({
+                "quantity": value,
+                "unit": match.group(2).lower(),
+                "raw_evidence": match.group(0),
+            })
+    ports = [
+        name for name in (
+            "Santos", "Paranagua", "Rio Grande", "Bandar Abbas",
+            "Jebel Ali", "Mundra", "Kandla", "Chittagong",
+            "Karachi", "Port Klang", "Shanghai", "Rotterdam",
+            "Antwerp", "Dubai"
+        ) if re.search(r"\\b" + re.escape(name) + r"\\b", clean, re.I)
+    ]
+    countries = [
+        name for name in (
+            "Brazil", "India", "Pakistan", "Thailand", "Russia",
+            "Turkey", "Ukraine", "Argentina", "Australia", "Germany",
+            "Iran", "United Arab Emirates"
+        ) if re.search(r"\\b" + re.escape(name) + r"\\b", clean, re.I)
+    ]
+    return {
+        "incoterms": incoterms,
+        "minimum_orders": minimum_orders[:20],
+        "ports": ports,
+        "origin_country_mentions": countries,
+    }
 
 def extract_page(url, session):
     if not public_http_url(url):
@@ -327,6 +383,7 @@ def extract_page(url, session):
         "products": structured["products"],
         "structured_offers": structured["offers"],
         "prices": prices,
+        "commercial_terms": extract_commercial_terms(page_text),
         "normalized_prices": normalize_price_evidence(clean) + [
             item for offer in structured["offers"]
             for item in normalize_price_evidence(
