@@ -20,7 +20,7 @@ BASE = Path(__file__).resolve().parents[1]
 DB = BASE / "data" / "radar.db"
 USER_AGENT = "FoodRadar/1.0 (+public-page research)"
 TIMEOUT = 15
-BATCH_SIZE = 50
+BATCH_SIZE = 25
 MAX_REDIRECTS = 5
 
 
@@ -73,23 +73,40 @@ def safe_get(url, session):
 
 
 def robots_allowed(url, session):
-    """Fail closed: do not fetch a page when robots policy cannot be checked."""
+    """Fail closed and cache one robots policy per origin for this run."""
     parsed = urlparse(url)
     if not public_http_url(url):
         return False
+    origin = (parsed.scheme.lower(), parsed.netloc.lower())
+    cache = getattr(session, "_food_radar_robots_cache", None)
+    if cache is None:
+        cache = {}
+        session._food_radar_robots_cache = cache
+    cached = cache.get(origin)
+    if cached is False:
+        return False
+    if cached is True:
+        return True
+    if isinstance(cached, RobotFileParser):
+        return cached.can_fetch(USER_AGENT, url)
+
     robots_url = f"{parsed.scheme}://{parsed.netloc}/robots.txt"
     try:
         response = safe_get(robots_url, session)
         if response.status_code in (401, 403):
+            cache[origin] = False
             return False
         if response.status_code == 404:
+            cache[origin] = True
             return True
         response.raise_for_status()
         parser = RobotFileParser()
         parser.set_url(robots_url)
         parser.parse(response.text.splitlines())
+        cache[origin] = parser
         return parser.can_fetch(USER_AGENT, url)
     except (requests.RequestException, ValueError):
+        cache[origin] = False
         return False
 
 
