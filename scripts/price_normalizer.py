@@ -54,11 +54,16 @@ def normalize_price_evidence(raw_text):
                 continue
             start, end = match.span()
             evidence = text[max(0, start - 45):min(len(text), end + 65)].strip()
-            unit = None
+            unit_candidates = []
             for unit_pattern, unit_name in UNIT_PATTERNS:
-                if re.search(unit_pattern, evidence, re.I):
-                    unit = unit_name
-                    break
+                for unit_match in re.finditer(unit_pattern, evidence, re.I):
+                    absolute_start = max(0, start - 45) + unit_match.start()
+                    absolute_end = max(0, start - 45) + unit_match.end()
+                    distance = 0 if absolute_start <= end and absolute_end >= start else min(
+                        abs(absolute_start - end), abs(start - absolute_end)
+                    )
+                    unit_candidates.append((distance, unit_name))
+            unit = min(unit_candidates, default=(None, None), key=lambda item: item[0])[1]
             packaging = None
             pack = re.search(r"\b(\d{1,4})\s*(kg|公斤)\s*(?:bag|bags|sack)?\b", evidence, re.I)
             if pack:
