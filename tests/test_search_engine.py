@@ -215,5 +215,16 @@ class DatabaseTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(detect_product_category(text), expected)
 
+    def test_normalizes_explicit_prices_without_guessing_units(self):
+        from scripts.price_normalizer import normalize_price_evidence
+        parsed = normalize_price_evidence("Offer: USD 520 per metric ton; ۴۵۰۰۰ تومان هر کیلو")
+        self.assertGreaterEqual(len(parsed), 2)
+        usd = next(item for item in parsed if item["currency"] == "USD")
+        self.assertEqual(usd["amount"], 520)
+        self.assertEqual(usd["unit"], "metric_ton")
+        toman = next(item for item in parsed if item["currency"] == "IRR_TOMAN")
+        self.assertEqual(toman["amount"], 45000)
+        self.assertEqual(toman["unit"], "kg")
+
 if __name__ == "__main__":
     unittest.main()
