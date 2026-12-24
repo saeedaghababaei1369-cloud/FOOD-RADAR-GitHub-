@@ -274,17 +274,17 @@ def extract_commercial_terms(text):
     clean = digits(text or "")
     upper = clean.upper()
     incoterms = sorted(set(re.findall(
-        r"\\b(FOB|CIF|CFR|CPT|CIP|EXW|FCA|DAP|DPU|DDP)\\b", upper
+        r"\b(FOB|CIF|CFR|CPT|CIP|EXW|FCA|DAP|DPU|DDP)\b", upper
     )))
     minimum_orders = []
     patterns = [
         re.compile(
-            r"\\b(?:MOQ|MINIMUM ORDER(?: QUANTITY)?)\\s*[:=-]?\\s*"
-            r"([0-9][0-9, .]*)\\s*(METRIC TONS?|MT|TONS?|KG|BAGS?|CONTAINERS?)\\b",
+            r"\b(?:MOQ|MINIMUM ORDER(?: QUANTITY)?)\s*[:=-]?\s*"
+            r"([0-9][0-9, .]*)\s*(METRIC TONS?|MT|TONS?|KG|BAGS?|CONTAINERS?)\b",
             re.I
         ),
         re.compile(
-            r"حداقل سفارش\\s*[:=-]?\\s*([0-9][0-9, .]*)\\s*"
+            r"حداقل سفارش\s*[:=-]?\s*([0-9][0-9, .]*)\s*"
             r"(تن|کیلو(?:گرم)?|کیسه|کانتینر)"
         ),
     ]
@@ -306,14 +306,14 @@ def extract_commercial_terms(text):
             "Jebel Ali", "Mundra", "Kandla", "Chittagong",
             "Karachi", "Port Klang", "Shanghai", "Rotterdam",
             "Antwerp", "Dubai"
-        ) if re.search(r"\\b" + re.escape(name) + r"\\b", clean, re.I)
+        ) if re.search(r"\b" + re.escape(name) + r"\b", clean, re.I)
     ]
     countries = [
         name for name in (
             "Brazil", "India", "Pakistan", "Thailand", "Russia",
             "Turkey", "Ukraine", "Argentina", "Australia", "Germany",
             "Iran", "United Arab Emirates"
-        ) if re.search(r"\\b" + re.escape(name) + r"\\b", clean, re.I)
+        ) if re.search(r"\b" + re.escape(name) + r"\b", clean, re.I)
     ]
     return {
         "incoterms": incoterms,
