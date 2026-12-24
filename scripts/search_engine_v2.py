@@ -1,5 +1,6 @@
 import sqlite3
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import (
     urlparse, urlunparse, parse_qsl, urlencode
@@ -55,6 +56,35 @@ def detect_product_category(text):
         if hits:
             matches.append((len(hits), category))
     return max(matches)[1] if matches else None
+
+
+def select_daily_queries(queries, day=None, daily_limit=34):
+    """Select a rotating, category-balanced daily batch to bound network usage."""
+    unique = list(dict.fromkeys(q.strip() for q in queries if q and q.strip()))
+    if len(unique) <= daily_limit:
+        return unique
+    if day is None:
+        day = datetime.now(timezone.utc).date()
+    day_index = day.toordinal()
+    selected = []
+
+    for category, terms in PRODUCT_CATEGORIES.items():
+        bucket = [q for q in unique if detect_product_category(q) == category]
+        quota = 4 if category == "sugar" else 2
+        if not bucket:
+            continue
+        take = min(quota, len(bucket))
+        start = (day_index * quota) % len(bucket)
+        selected.extend(bucket[(start + offset) % len(bucket)] for offset in range(take))
+
+    selected = list(dict.fromkeys(selected))
+    remaining = [q for q in unique if q not in set(selected)]
+    needed = max(0, daily_limit - len(selected))
+    if remaining and needed:
+        start = (day_index * needed) % len(remaining)
+        selected.extend(remaining[(start + offset) % len(remaining)] for offset in range(min(needed, len(remaining))))
+    return list(dict.fromkeys(selected))[:daily_limit]
+
 TRADE_TERMS = [
     "فروش", "خرید", "قیمت", "عمده", "تناژ", "هر تن", "تن در",
     "کیلو", "بارگیری", "انبار", "کارخانه", "واردات", "تامین",
@@ -566,6 +596,11 @@ if __name__ == "__main__":
     ]
     if not queries:
         raise SystemExit("فایل queries.txt خالی است؛ عبارتی برای جست‌وجو وجود ندارد.")
-    print(f"FOOD RADAR | queries={len(queries)} | active_engines={len(ACTIVE_ENGINES)}")
+    selected_queries = select_daily_queries(queries)
+    print(
+        f"FOOD RADAR | queries_total={len(queries)} | "
+        f"queries_today={len(selected_queries)} | "
+        f"max_provider_requests={len(selected_queries) * len(ACTIVE_ENGINES)}"
+    )
     print("Database:", DB)
-    run(queries)
+    run(selected_queries)
