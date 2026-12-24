@@ -116,7 +116,7 @@ def extract_pdf_text(content, max_pages=100):
     """Extract selectable text from a public PDF; scanned PDFs need OCR."""
     from pypdf import PdfReader
     reader = PdfReader(BytesIO(content), strict=False)
-    return "\\n".join(
+    return "\n".join(
         page.extract_text() or "" for page in reader.pages[:max_pages]
     )
 
@@ -400,7 +400,7 @@ def extract_page(url, session):
 
         for tag in soup(["script", "style", "noscript", "svg"]):
             tag.decompose()
-        page_text = re.sub(r"\\s+", " ", soup.get_text(" ", strip=True))
+        page_text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
 
     clean = digits(page_text)
 
