@@ -68,6 +68,8 @@ def main():
                 WHERE COALESCE(seller,'') <> ''
                    OR COALESCE(products,'') NOT IN ('','[]')
                    OR COALESCE(structured_offers,'') NOT IN ('','[]')
+                   OR COALESCE(normalized_prices,'') NOT IN ('','[]')
+                   OR COALESCE(commercial_terms,'') NOT IN ('','{}')
                 ORDER BY fetched_at DESC
                 LIMIT 30
             """)
