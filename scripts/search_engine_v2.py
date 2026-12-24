@@ -244,7 +244,8 @@ def save(query, title, url, snippet, engine):
                     WHERE id=?
                 """, (score, reason, result_id))
 
-        quality, category = classify_result(title, snippet, normalized, score)
+        effective_score = max(score, row[1] or 0) if row else score
+        quality, category = classify_result(title, snippet, normalized, effective_score)
         cur.execute("""
             UPDATE search_results
             SET quality_status=?, product_category=?, quality_reason=?
