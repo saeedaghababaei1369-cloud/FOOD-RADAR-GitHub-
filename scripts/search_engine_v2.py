@@ -324,11 +324,18 @@ def mojeek(query):
     return output
 
 
+# Mojeek currently returns HTTP 403 from the GitHub-hosted runner.
+# Keep it in diagnostics, but do not waste every production query on a blocked endpoint.
 ENGINES = {
     "bing": bing,
     "google_news": google_news,
     "duckduckgo": duckduckgo,
     "mojeek": mojeek,
+}
+ACTIVE_ENGINES = {
+    "bing": bing,
+    "google_news": google_news,
+    "duckduckgo": duckduckgo,
 }
 
 
@@ -352,7 +359,7 @@ def record_run(query, engine, received, new, error, elapsed):
 def run(queries):
     connect().close()
     for query in queries:
-        for name, function in ENGINES.items():
+        for name, function in ACTIVE_ENGINES.items():
             started = time.time()
             received = new = 0
             error = ""
@@ -390,6 +397,6 @@ if __name__ == "__main__":
     ]
     if not queries:
         raise SystemExit("فایل queries.txt خالی است؛ عبارتی برای جست‌وجو وجود ندارد.")
-    print(f"FOOD RADAR | queries={len(queries)} | engines={len(ENGINES)}")
+    print(f"FOOD RADAR | queries={len(queries)} | active_engines={len(ACTIVE_ENGINES)}")
     print("Database:", DB)
     run(queries)
