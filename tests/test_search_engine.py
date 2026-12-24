@@ -6,7 +6,7 @@ from scripts.database import initialize
 from bs4 import BeautifulSoup
 from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch)
 from scripts.search_engine_v2 import (
-    ACTIVE_ENGINES, canonical, save, score_result
+    ACTIVE_ENGINES, canonical, save, score_result, classify_result
 )
 
 
@@ -76,6 +76,21 @@ class DatabaseTests(unittest.TestCase):
         self.assertGreater(score, 0)
         self.assertIn("شکر", reason)
         self.assertEqual(domain, "supplier.example.ir")
+
+    def test_classifies_commercial_sugar_leads(self):
+        status, reason = classify_result(
+            "فروش شکر برزیلی عمده تناژ", "قیمت هر تن، تأمین مستقیم",
+            "https://supplier.example.com/sugar", 18
+        )
+        self.assertEqual(status, "high_potential")
+        self.assertEqual(reason, "product_and_trade_intent")
+
+    def test_does_not_promote_incidental_keyword_match(self):
+        status, reason = classify_result(
+            "مقاله آموزشی درباره شکر", "اطلاعات عمومی و دستور تهیه",
+            "https://example.com/blog", 1
+        )
+        self.assertIn(status, {"low_relevance", "irrelevant"})
 
     def test_only_verified_working_providers_are_active(self):
         self.assertEqual(set(ACTIVE_ENGINES), {"bing", "google_news", "duckduckgo"})
