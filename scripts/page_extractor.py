@@ -452,11 +452,12 @@ def main():
         SELECT s.url
         FROM search_results AS s
         LEFT JOIN page_fetches AS p ON p.url = s.url
-        WHERE p.url IS NULL
+        WHERE s.domain <> 'news.google.com'
+          AND (p.url IS NULL
            OR (p.status NOT LIKE 'robots_%'
                AND p.fetched_at < datetime('now','-7 days'))
            OR (p.status LIKE 'robots_%'
-               AND p.fetched_at < datetime('now','-30 days'))
+               AND p.fetched_at < datetime('now','-30 days')))
         ORDER BY s.id DESC
         LIMIT ?
     """, (BATCH_SIZE,)).fetchall()
