@@ -4,7 +4,7 @@ from pathlib import Path
 
 from scripts.database import initialize
 from bs4 import BeautifulSoup
-from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch, extract_commercial_terms, robots_allowed)
+from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch, extract_commercial_terms, robots_allowed, extract_pdf_text)
 from scripts.search_engine_v2 import (
     ACTIVE_ENGINES, canonical, save, score_result, classify_result, detect_product_category, bing_html, select_daily_queries
 )
@@ -318,6 +318,17 @@ class DatabaseTests(unittest.TestCase):
             self.assertTrue(robots_allowed("https://example.com/a", session))
             self.assertTrue(robots_allowed("https://example.com/b", session))
             fetch.assert_called_once()
+
+    def test_extracts_selectable_pdf_text(self):
+        from unittest.mock import Mock, patch
+        page = Mock()
+        page.extract_text.return_value = "Brazilian sugar FOB Santos USD 520 per metric ton"
+        reader = Mock()
+        reader.pages = [page]
+        with patch("pypdf.PdfReader", return_value=reader):
+            text = extract_pdf_text(b"%PDF-test")
+        self.assertIn("FOB Santos", text)
+        self.assertIn("USD 520", text)
 
 if __name__ == "__main__":
     unittest.main()
