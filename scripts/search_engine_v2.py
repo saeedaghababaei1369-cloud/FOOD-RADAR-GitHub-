@@ -71,10 +71,10 @@ def select_daily_queries(queries, day=None, daily_limit=34):
     for category, terms in PRODUCT_CATEGORIES.items():
         bucket = [q for q in unique if detect_product_category(q) == category]
         quota = 4 if category == "sugar" else 2
-        if not bucket:
+        if not bucket or len(selected) >= daily_limit:
             continue
-        take = min(quota, len(bucket))
-        start = (day_index * quota) % len(bucket)
+        take = min(quota, len(bucket), daily_limit - len(selected))
+        start = day_index % len(bucket)
         selected.extend(bucket[(start + offset) % len(bucket)] for offset in range(take))
 
     selected = list(dict.fromkeys(selected))
