@@ -195,7 +195,8 @@ class DatabaseTests(unittest.TestCase):
                 "structured_offers": [{"price": "500", "currency": "USD"}],
                 "normalized_prices": [{
                     "amount": 500, "currency": "USD",
-                    "unit": "metric_ton", "confidence": 0.92
+                    "unit": "metric_ton", "packaging": None,
+                    "raw_evidence": "USD 500 per metric ton", "confidence": 0.92
                 }],
             })
             row = con.execute(
@@ -205,6 +206,8 @@ class DatabaseTests(unittest.TestCase):
             self.assertIn("Brazilian sugar", row[1])
             self.assertIn("500", row[2])
             self.assertIn("metric_ton", row[3])
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM price_evidence").fetchone()[0], 1)
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM price_history").fetchone()[0], 1)
             con.close()
     
 
