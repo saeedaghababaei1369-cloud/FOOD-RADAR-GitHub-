@@ -52,6 +52,34 @@ class DatabaseTests(unittest.TestCase):
             finally:
                 engine.DB = old_db
 
+    def test_duplicate_merge_preserves_best_lead_evidence(self):
+        import sqlite3
+        import scripts.search_engine_v2 as engine
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "radar.db"
+            old_db = engine.DB
+            engine.DB = db_path
+            try:
+                url = "https://supplier.example.com/listing/99"
+                self.assertTrue(save(
+                    "sugar supplier", "Brazilian ICUMSA 45 sugar exporter",
+                    url, "Bulk quotation FOB Santos metric ton", "test"
+                ))
+                self.assertFalse(save(
+                    "general", "Unrelated article about university sports",
+                    url, "General information only", "test2"
+                ))
+                con = sqlite3.connect(db_path)
+                row = con.execute(
+                    "SELECT title,quality_status FROM search_results WHERE url=?",
+                    (url,)
+                ).fetchone()
+                con.close()
+                self.assertEqual(row[0], "Brazilian ICUMSA 45 sugar exporter")
+                self.assertEqual(row[1], "high_potential")
+            finally:
+                engine.DB = old_db
+
     def test_canonical_keeps_identity_query(self):
         self.assertEqual(
             canonical("https://EXAMPLE.com/item/?id=42&utm_source=ad#top"),
