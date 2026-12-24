@@ -237,6 +237,8 @@ def bing_html(response):
     from bs4 import BeautifulSoup
     soup = BeautifulSoup(response.text, "html.parser")
     output = []
+
+    # Standard Bing result cards.
     for item in soup.select("li.b_algo"):
         anchor = item.select_one("h2 a")
         if not anchor:
@@ -247,6 +249,39 @@ def bing_html(response):
             anchor.get("href", ""),
             snippet.get_text(" ", strip=True) if snippet else ""
         ))
+
+    # Fallback for markup variants where result cards no longer use b_algo.
+    if not output:
+        for heading in soup.find_all("h2"):
+            anchor = heading.find("a", href=True)
+            if not anchor:
+                continue
+            href = anchor.get("href", "")
+            parsed = urlparse(href)
+            if parsed.scheme not in ("http", "https"):
+                continue
+            host = (parsed.hostname or "").lower()
+            if host.endswith(("bing.com", "microsoft.com")):
+                continue
+            parent = heading.parent.parent if heading.parent else heading
+            snippet = parent.get_text(" ", strip=True)
+            output.append((
+                anchor.get_text(" ", strip=True),
+                href,
+                snippet[:500]
+            ))
+
+    if not output:
+        page_title = soup.title.get_text(" ", strip=True) if soup.title else ""
+        print(
+            "BING_HTML_DIAGNOSTIC:",
+            f"http={response.status_code}",
+            f"content_type={response.headers.get('Content-Type','')}",
+            f"title={page_title[:120]!r}",
+            f"b_algo={len(soup.select('li.b_algo'))}",
+            f"h2={len(soup.find_all('h2'))}",
+            f"html_bytes={len(response.content)}"
+        )
     return output
 
 
