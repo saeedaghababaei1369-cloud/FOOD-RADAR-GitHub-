@@ -1,90 +1,113 @@
 import sqlite3
 from pathlib import Path
 
-BASE = Path.home() / "food_radar"
+BASE = Path(__file__).resolve().parents[1]
 DB = BASE / "data" / "radar.db"
 
-con = sqlite3.connect(DB)
-con.execute("PRAGMA journal_mode=WAL")
 
-con.executescript("""
-CREATE TABLE IF NOT EXISTS sources (
-    id INTEGER PRIMARY KEY,
-    url TEXT UNIQUE NOT NULL,
-    source_type TEXT,
-    source_name TEXT,
-    added_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    last_checked TEXT,
-    status TEXT DEFAULT 'pending'
-);
+def initialize(db_path=DB):
+    db_path = Path(db_path)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(str(db_path))
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA foreign_keys=ON")
+    con.executescript("""
+    CREATE TABLE IF NOT EXISTS sources (
+        id INTEGER PRIMARY KEY,
+        url TEXT UNIQUE NOT NULL,
+        source_type TEXT,
+        source_name TEXT,
+        added_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        last_checked TEXT,
+        status TEXT DEFAULT 'pending'
+    );
 
-CREATE TABLE IF NOT EXISTS observations (
-    id INTEGER PRIMARY KEY,
-    source_id INTEGER,
-    product TEXT,
-    brand TEXT,
-    seller TEXT,
-    phone TEXT,
-    price REAL,
-    currency TEXT,
-    quantity REAL,
-    unit TEXT,
-    packaging TEXT,
-    minimum_order TEXT,
-    location TEXT,
-    delivery_cost REAL,
-    final_price REAL,
-    evidence TEXT,
-    risk_flags TEXT,
-    confidence REAL,
-    observed_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY(source_id) REFERENCES sources(id)
-);
+    CREATE TABLE IF NOT EXISTS search_results (
+        id INTEGER PRIMARY KEY,
+        query TEXT,
+        title TEXT,
+        url TEXT NOT NULL UNIQUE,
+        snippet TEXT,
+        engine TEXT,
+        domain TEXT,
+        relevance_score INTEGER DEFAULT 0,
+        relevance_reason TEXT,
+        found_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
 
-CREATE TABLE IF NOT EXISTS price_history (
-    id INTEGER PRIMARY KEY,
-    product TEXT NOT NULL,
-    seller TEXT,
-    price REAL,
-    currency TEXT,
-    unit TEXT,
-    source_url TEXT,
-    observed_at TEXT DEFAULT CURRENT_TIMESTAMP
-);
+    CREATE TABLE IF NOT EXISTS search_runs (
+        id INTEGER PRIMARY KEY,
+        query TEXT,
+        source TEXT,
+        results_count INTEGER DEFAULT 0,
+        started_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        notes TEXT
+    );
 
-CREATE TABLE IF NOT EXISTS search_runs (
-    id INTEGER PRIMARY KEY,
-    query TEXT,
-    source TEXT,
-    results_count INTEGER DEFAULT 0,
-    started_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    notes TEXT
-);
+    CREATE TABLE IF NOT EXISTS result_sources (
+        id INTEGER PRIMARY KEY,
+        result_id INTEGER NOT NULL,
+        engine TEXT NOT NULL,
+        query TEXT NOT NULL,
+        discovered_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(result_id, engine, query),
+        FOREIGN KEY(result_id) REFERENCES search_results(id) ON DELETE CASCADE
+    );
 
-CREATE INDEX IF NOT EXISTS idx_product
-ON observations(product);
+    CREATE TABLE IF NOT EXISTS observations (
+        id INTEGER PRIMARY KEY,
+        source_id INTEGER,
+        product TEXT,
+        brand TEXT,
+        seller TEXT,
+        phone TEXT,
+        price REAL,
+        currency TEXT,
+        quantity REAL,
+        unit TEXT,
+        packaging TEXT,
+        minimum_order TEXT,
+        location TEXT,
+        delivery_cost REAL,
+        final_price REAL,
+        evidence TEXT,
+        risk_flags TEXT,
+        confidence REAL,
+        observed_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(source_id) REFERENCES sources(id)
+    );
 
-CREATE INDEX IF NOT EXISTS idx_price
-ON observations(price);
+    CREATE TABLE IF NOT EXISTS price_history (
+        id INTEGER PRIMARY KEY,
+        product TEXT NOT NULL,
+        seller TEXT,
+        price REAL,
+        currency TEXT,
+        unit TEXT,
+        source_url TEXT,
+        observed_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
 
-CREATE INDEX IF NOT EXISTS idx_seller
-ON observations(seller);
+    CREATE INDEX IF NOT EXISTS idx_product ON observations(product);
+    CREATE INDEX IF NOT EXISTS idx_price ON observations(price);
+    CREATE INDEX IF NOT EXISTS idx_seller ON observations(seller);
+    CREATE INDEX IF NOT EXISTS idx_history_product ON price_history(product);
+    CREATE INDEX IF NOT EXISTS idx_search_found_at ON search_results(found_at);
+    CREATE INDEX IF NOT EXISTS idx_search_domain ON search_results(domain);
+    CREATE INDEX IF NOT EXISTS idx_search_runs_query ON search_runs(query);
+    """)
+    con.commit()
+    return con
 
-CREATE INDEX IF NOT EXISTS idx_history_product
-ON price_history(product);
-""")
 
-con.commit()
-
-tables = con.execute("""
-SELECT name FROM sqlite_master
-WHERE type='table' ORDER BY name
-""").fetchall()
-
-print("پایگاه داده آماده است.")
-print("مسیر:", DB)
-print("جدول‌های ساخته‌شده:")
-for table in tables:
-    print("-", table[0])
-
-con.close()
+if __name__ == "__main__":
+    con = initialize()
+    tables = con.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
+    ).fetchall()
+    print("پایگاه داده آماده است.")
+    print("مسیر:", DB)
+    print("جدول‌ها:")
+    for (name,) in tables:
+        print("-", name)
+    con.close()
