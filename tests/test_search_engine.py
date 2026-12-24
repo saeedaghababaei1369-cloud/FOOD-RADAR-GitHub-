@@ -4,7 +4,7 @@ from pathlib import Path
 
 from scripts.database import initialize
 from bs4 import BeautifulSoup
-from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch)
+from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch, extract_commercial_terms)
 from scripts.search_engine_v2 import (
     ACTIVE_ENGINES, canonical, save, score_result, classify_result, detect_product_category, bing_html, select_daily_queries
 )
@@ -198,14 +198,16 @@ class DatabaseTests(unittest.TestCase):
                     "unit": "metric_ton", "packaging": None,
                     "raw_evidence": "USD 500 per metric ton", "confidence": 0.92
                 }],
+                "commercial_terms": {"incoterms": ["FOB"], "ports": ["Santos"]},
             })
             row = con.execute(
-                "SELECT seller,products,structured_offers,normalized_prices FROM page_fetches"
+                "SELECT seller,products,structured_offers,normalized_prices,commercial_terms FROM page_fetches"
             ).fetchone()
             self.assertEqual(row[0], "Example Exporter")
             self.assertIn("Brazilian sugar", row[1])
             self.assertIn("500", row[2])
             self.assertIn("metric_ton", row[3])
+            self.assertIn("FOB", row[4])
             self.assertEqual(con.execute("SELECT COUNT(*) FROM price_evidence").fetchone()[0], 1)
             self.assertEqual(con.execute("SELECT COUNT(*) FROM price_history").fetchone()[0], 1)
             con.close()
@@ -287,6 +289,17 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(brl["unit"], "kg")
         self.assertEqual(usd["amount"], 1250.75)
         self.assertEqual(usd["unit"], "metric_ton")
+
+    def test_extracts_incoterms_moq_ports_and_origin_mentions(self):
+        terms = extract_commercial_terms(
+            "MOQ: 25 metric tons, FOB Santos, origin Brazil, CIF Bandar Abbas"
+        )
+        self.assertEqual(terms["incoterms"], ["CIF", "FOB"])
+        self.assertEqual(terms["minimum_orders"][0]["quantity"], 25)
+        self.assertEqual(terms["minimum_orders"][0]["unit"], "metric tons")
+        self.assertIn("Santos", terms["ports"])
+        self.assertIn("Bandar Abbas", terms["ports"])
+        self.assertIn("Brazil", terms["origin_country_mentions"])
 
 if __name__ == "__main__":
     unittest.main()
