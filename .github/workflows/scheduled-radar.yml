@@ -1,12 +1,6 @@
 name: FOOD RADAR scheduled collection
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/scheduled-radar.yml"
-      - "scripts/**"
-      - "data/queries.example.txt"
   schedule:
     - cron: "0 11 * * *"
   workflow_dispatch:
