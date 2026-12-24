@@ -47,6 +47,21 @@ def main():
             FROM page_fetches GROUP BY status ORDER BY count DESC
         """):
             page_stats[row["status"]] = row["count"]
+    extracted_suppliers = []
+    if con.execute("""
+        SELECT 1 FROM sqlite_master WHERE type='table' AND name='page_fetches'
+    """).fetchone():
+        extracted_suppliers = [
+            dict(row) for row in con.execute("""
+                SELECT url,domain,title,seller,products,structured_offers,status,fetched_at
+                FROM page_fetches
+                WHERE COALESCE(seller,'') <> ''
+                   OR COALESCE(products,'') NOT IN ('','[]')
+                   OR COALESCE(structured_offers,'') NOT IN ('','[]')
+                ORDER BY fetched_at DESC
+                LIMIT 30
+            """)
+        ]
     latest = con.execute(
         "SELECT MAX(started_at) FROM search_runs"
     ).fetchone()[0]
@@ -60,6 +75,7 @@ def main():
         "engines": dict(engines),
         "page_extraction_status": page_stats,
         "top_relevance_results": top,
+        "extracted_supplier_pages": extracted_suppliers,
     }
     OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({
