@@ -233,15 +233,46 @@ def parse_feed(response):
     return entries
 
 
+def bing_html(response):
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(response.text, "html.parser")
+    output = []
+    for item in soup.select("li.b_algo"):
+        anchor = item.select_one("h2 a")
+        if not anchor:
+            continue
+        snippet = item.select_one(".b_caption p") or item.select_one("p")
+        output.append((
+            anchor.get_text(" ", strip=True),
+            anchor.get("href", ""),
+            snippet.get_text(" ", strip=True) if snippet else ""
+        ))
+    return output
+
+
 def bing(query):
+    params = {
+        "q": query, "format": "rss", "cc": "IR",
+        "setlang": "fa-IR", "mkt": "fa-IR"
+    }
     response = requests.get(
         "https://www.bing.com/search",
-        params={"q": query, "format": "rss", "cc": "IR",
-                "setlang": "fa-IR", "mkt": "fa-IR"},
-        headers=HEADERS, timeout=TIMEOUT
+        params=params, headers=HEADERS, timeout=TIMEOUT
     )
     response.raise_for_status()
-    return parse_feed(response)
+    entries = parse_feed(response)
+    if entries:
+        return entries
+
+    # Bing sometimes returns an empty/non-RSS response to the RSS endpoint.
+    # Retry once as ordinary HTML and parse the standard result cards.
+    html_params = {key: value for key, value in params.items() if key != "format"}
+    html_response = requests.get(
+        "https://www.bing.com/search",
+        params=html_params, headers=HEADERS, timeout=TIMEOUT
+    )
+    html_response.raise_for_status()
+    return bing_html(html_response)
 
 
 def google_news(query):
