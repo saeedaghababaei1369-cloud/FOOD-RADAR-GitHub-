@@ -266,11 +266,16 @@ def run(queries):
 
 
 if __name__ == "__main__":
-    if not QUERY_FILE.exists():
-        raise SystemExit(f"فایل عبارت‌های جست‌وجو پیدا نشد: {QUERY_FILE}")
+    query_source = QUERY_FILE
+    if not query_source.exists():
+        query_source = BASE / "data" / "queries.example.txt"
+    if not query_source.exists():
+        raise SystemExit(
+            "فایل عبارت‌ها پیدا نشد؛ data/queries.txt یا data/queries.example.txt لازم است."
+        )
     queries = [
         line.strip()
-        for line in QUERY_FILE.read_text(encoding="utf-8").splitlines()
+        for line in query_source.read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     ]
     if not queries:
