@@ -1,4 +1,4 @@
-from scripts.search_engine_v2 import ENGINES
+from search_engine_v2 import ENGINES
 
 QUERY = "sugar wholesale supplier Iran"
 
