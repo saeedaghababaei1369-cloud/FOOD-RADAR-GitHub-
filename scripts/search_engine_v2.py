@@ -513,6 +513,71 @@ def mojeek(query):
     return output
 
 
+def _external_anchor_results(response, blocked_domains, selectors=()):
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(response.text, "html.parser")
+    output, seen = [], set()
+    anchors = []
+    for selector in selectors:
+        anchors.extend(soup.select(selector))
+    if not anchors:
+        anchors = soup.find_all("a", href=True)
+    for anchor in anchors:
+        href = anchor.get("href", "").strip()
+        parsed = urlparse(href)
+        host = (parsed.hostname or "").lower()
+        title = anchor.get_text(" ", strip=True)
+        if (parsed.scheme not in ("http", "https") or not host
+                or len(title) < 12
+                or any(host == d or host.endswith("." + d) for d in blocked_domains)
+                or href in seen):
+            continue
+        seen.add(href)
+        parent = anchor.find_parent()
+        context = parent.parent if parent and parent.parent else parent
+        snippet = context.get_text(" ", strip=True) if context else title
+        output.append((title, href, snippet[:500]))
+        if len(output) >= 30:
+            break
+    return output
+
+
+def yahoo(query):
+    response = requests.get(
+        "https://search.yahoo.com/search",
+        params={"p": query}, headers=HEADERS, timeout=TIMEOUT
+    )
+    response.raise_for_status()
+    return _external_anchor_results(
+        response, {"yahoo.com", "yimg.com", "bing.com", "microsoft.com"},
+        ("div.dd.algo h3 a", "h3 a")
+    )
+
+
+def startpage(query):
+    response = requests.get(
+        "https://www.startpage.com/sp/search",
+        params={"query": query}, headers=HEADERS, timeout=TIMEOUT
+    )
+    response.raise_for_status()
+    return _external_anchor_results(
+        response, {"startpage.com"},
+        ("a.w-gl__result-title", "a[data-testid='webResult-title']")
+    )
+
+
+def ecosia(query):
+    response = requests.get(
+        "https://www.ecosia.org/search",
+        params={"q": query}, headers=HEADERS, timeout=TIMEOUT
+    )
+    response.raise_for_status()
+    return _external_anchor_results(
+        response, {"ecosia.org", "ecosia.de"},
+        ("a.result-title", "a[data-test-id='result-title']")
+    )
+
+
 # Mojeek currently returns HTTP 403 from the GitHub-hosted runner.
 # Keep it in diagnostics, but do not waste every production query on a blocked endpoint.
 ENGINES = {
@@ -520,6 +585,9 @@ ENGINES = {
     "google_news": google_news,
     "duckduckgo": duckduckgo,
     "mojeek": mojeek,
+    "yahoo": yahoo,
+    "startpage": startpage,
+    "ecosia": ecosia,
 }
 ACTIVE_ENGINES = {
     "bing": bing,
