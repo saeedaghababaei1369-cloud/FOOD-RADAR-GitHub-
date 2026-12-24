@@ -3,7 +3,10 @@ import unittest
 from pathlib import Path
 
 from scripts.database import initialize
-from scripts.search_engine_v2 import canonical, save
+from scripts.page_extractor import public_http_url
+from scripts.search_engine_v2 import (
+    ACTIVE_ENGINES, canonical, save, score_result
+)
 
 
 class DatabaseTests(unittest.TestCase):
@@ -16,19 +19,34 @@ class DatabaseTests(unittest.TestCase):
                     "SELECT name FROM sqlite_master WHERE type='table'"
                 )
             }
-            self.assertTrue({"search_results", "search_runs", "result_sources"} <= names)
+            self.assertTrue({
+                "search_results", "search_runs", "result_sources"
+            } <= names)
             con.close()
 
-            # Exercise the actual save path against a temporary project DB.
             import scripts.search_engine_v2 as engine
             old_db = engine.DB
             engine.DB = db_path
             try:
-                self.assertTrue(save("q", "title", "https://example.com/item?id=7&utm_source=x", "s", "test"))
-                self.assertFalse(save("q2", "title", "https://example.com/item?id=7", "s", "test"))
+                self.assertTrue(save(
+                    "q", "فروش شکر عمده",
+                    "https://example.com/item?id=7&utm_source=x",
+                    "قیمت شکر تناژ", "test"
+                ))
+                self.assertFalse(save(
+                    "q2", "فروش شکر عمده",
+                    "https://example.com/item?id=7",
+                    "قیمت شکر تناژ", "test"
+                ))
                 con = __import__("sqlite3").connect(db_path)
-                self.assertEqual(con.execute("SELECT COUNT(*) FROM search_results").fetchone()[0], 1)
-                self.assertEqual(con.execute("SELECT COUNT(*) FROM result_sources").fetchone()[0], 2)
+                self.assertEqual(
+                    con.execute("SELECT COUNT(*) FROM search_results").fetchone()[0],
+                    1
+                )
+                self.assertEqual(
+                    con.execute("SELECT COUNT(*) FROM result_sources").fetchone()[0],
+                    2
+                )
                 con.close()
             finally:
                 engine.DB = old_db
@@ -39,9 +57,34 @@ class DatabaseTests(unittest.TestCase):
             "https://example.com/item?id=42"
         )
 
+    def test_canonical_unwraps_google_redirect(self):
+        self.assertEqual(
+            canonical("https://www.google.com/url?q=https%3A%2F%2Fexample.com%2Fitem%3Fid%3D5"),
+            "https://example.com/item?id=5"
+        )
+
     def test_canonical_rejects_non_http(self):
         self.assertEqual(canonical("javascript:alert(1)"), "")
 
+    def test_relevance_scoring_prefers_supplier_results(self):
+        score, reason, domain = score_result(
+            "فروش شکر برزیلی عمده",
+            "قیمت تناژ مستقیم واردکننده",
+            "https://supplier.example.ir/listing/12"
+        )
+        self.assertGreater(score, 0)
+        self.assertIn("شکر", reason)
+        self.assertEqual(domain, "supplier.example.ir")
+
+    def test_only_verified_working_providers_are_active(self):
+        self.assertEqual(set(ACTIVE_ENGINES), {"bing", "google_news", "duckduckgo"})
+
+    def test_private_and_local_urls_are_blocked(self):
+        self.assertFalse(public_http_url("http://127.0.0.1/admin"))
+        self.assertFalse(public_http_url("http://localhost/"))
+        self.assertFalse(public_http_url("file:///etc/passwd"))
+        self.assertFalse(public_http_url("http://192.168.1.1/"))
+    
 
 if __name__ == "__main__":
     unittest.main()
