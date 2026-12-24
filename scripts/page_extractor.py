@@ -247,8 +247,8 @@ def store_fetch(con, url, status, result=None):
             (url,seller,product,amount,currency,unit,packaging,raw_evidence,confidence)
             VALUES(?,?,?,?,?,?,?,?,?)
         """, (
-            url, seller, product, amount, currency, item.get("unit"),
-            item.get("packaging"), raw_evidence, item.get("confidence")
+            url, seller, product, amount, currency, item.get("unit") or "",
+            item.get("packaging") or "", raw_evidence, item.get("confidence")
         ))
         if product and item.get("unit"):
             con.execute("""
