@@ -370,6 +370,30 @@ def bing_html(response):
                 snippet[:500]
             ))
 
+    # Last-resort extraction for Bing markup variants without h2/b_algo.
+    # Keep only visible external anchors with meaningful surrounding text;
+    # relevance classification downstream decides whether they are leads.
+    if not output:
+        seen = set()
+        for anchor in soup.find_all("a", href=True):
+            href = anchor.get("href", "").strip()
+            parsed = urlparse(href)
+            host = (parsed.hostname or "").lower()
+            label = anchor.get_text(" ", strip=True)
+            if (parsed.scheme not in ("http", "https") or not host
+                    or host.endswith(("bing.com", "microsoft.com", "msn.com"))
+                    or len(label) < 12):
+                continue
+            if href in seen:
+                continue
+            seen.add(href)
+            parent = anchor.parent
+            context = parent.parent if parent and parent.parent else parent
+            snippet = context.get_text(" ", strip=True) if context else label
+            output.append((label, href, snippet[:500]))
+            if len(output) >= 30:
+                break
+
     if not output:
         page_title = soup.title.get_text(" ", strip=True) if soup.title else ""
         print(
@@ -379,6 +403,7 @@ def bing_html(response):
             f"title={page_title[:120]!r}",
             f"b_algo={len(soup.select('li.b_algo'))}",
             f"h2={len(soup.find_all('h2'))}",
+            f"external_anchors={sum(1 for a in soup.find_all('a', href=True) if (urlparse(a.get('href','')).hostname or '').lower() not in ('www.bing.com','bing.com'))}",
             f"html_bytes={len(response.content)}"
         )
     return output
