@@ -1,143 +1,280 @@
-import requests
-import feedparser
 import sqlite3
-import hashlib
 import time
-from urllib.parse import urlparse, parse_qs, unquote, urlunparse
+from pathlib import Path
+from urllib.parse import (
+    urlparse, urlunparse, parse_qsl, urlencode, unquote
+)
 
-DB = "data/radar.db"
-HEADERS = {"User-Agent": "Mozilla/5.0 (Android 13; Mobile) AppleWebKit/537.36 Chrome/120 Safari/537.36"}
-TIMEOUT = 20
+import feedparser
+import requests
+
+BASE = Path(__file__).resolve().parents[1]
+DB = BASE / "data" / "radar.db"
+QUERY_FILE = BASE / "data" / "queries.txt"
+HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 "
+        "Chrome/120.0 Mobile Safari/537.36"
+    )
+}
+TIMEOUT = 25
+TRACKING_KEYS = {
+    "fbclid", "gclid", "dclid", "msclkid", "yclid",
+    "ref", "ref_src", "source", "campaign"
+}
+
 
 def canonical(url):
-    url = unquote(url.strip())
+    """Normalize URLs without discarding meaningful product/listing IDs."""
     try:
-        p = urlparse(url)
-        if "duckduckgo.com" in p.netloc:
-            target = parse_qs(p.query).get("uddg")
-            if target:
-                url = target[0]
-                p = urlparse(url)
-        if p.scheme not in ("http", "https"):
+        url = unquote((url or "").strip())
+        if not url:
             return ""
-        return urlunparse((p.scheme, p.netloc.lower(), p.path.rstrip("/"), "", "", ""))
-    except Exception:
+        p = urlparse(url)
+
+        # Unwrap common search-engine redirect URLs.
+        host = (p.hostname or "").lower()
+        if host.endswith("duckduckgo.com"):
+            from urllib.parse import parse_qs
+            target = parse_qs(p.query).get("uddg", [None])[0]
+            if target:
+                p = urlparse(target)
+        elif host.endswith("google.com") and p.path == "/url":
+            from urllib.parse import parse_qs
+            target = parse_qs(p.query).get("q", [None])[0]
+            if target:
+                p = urlparse(target)
+
+        if p.scheme.lower() not in ("http", "https") or not p.hostname:
+            return ""
+        scheme = p.scheme.lower()
+        hostname = p.hostname.lower()
+        port = p.port
+        netloc = hostname
+        if port and not ((scheme == "http" and port == 80) or
+                         (scheme == "https" and port == 443)):
+            netloc = f"{hostname}:{port}"
+
+        kept = []
+        for key, value in parse_qsl(p.query, keep_blank_values=True):
+            low = key.lower()
+            if low.startswith("utm_") or low in TRACKING_KEYS:
+                continue
+            kept.append((key, value))
+        query = urlencode(kept, doseq=True)
+        path = p.path or "/"
+        if path != "/":
+            path = path.rstrip("/") or "/"
+        return urlunparse((scheme, netloc, path, "", query, ""))
+    except (TypeError, ValueError):
         return ""
 
-def setup():
-    con = sqlite3.connect(DB)
+
+def connect():
+    DB.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(str(DB), timeout=30)
+    con.execute("PRAGMA busy_timeout=30000")
+    con.execute("PRAGMA journal_mode=WAL")
     con.execute("""
-    CREATE TABLE IF NOT EXISTS result_sources(
-      id INTEGER PRIMARY KEY,
-      result_id INTEGER NOT NULL,
-      engine TEXT,
-      query TEXT,
-      discovered_at TEXT DEFAULT CURRENT_TIMESTAMP,
-      UNIQUE(result_id,engine,query)
-    )""")
+        CREATE TABLE IF NOT EXISTS search_results (
+            id INTEGER PRIMARY KEY,
+            query TEXT,
+            title TEXT,
+            url TEXT NOT NULL UNIQUE,
+            snippet TEXT,
+            engine TEXT,
+            domain TEXT,
+            relevance_score INTEGER DEFAULT 0,
+            relevance_reason TEXT,
+            found_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    con.execute("""
+        CREATE TABLE IF NOT EXISTS search_runs (
+            id INTEGER PRIMARY KEY,
+            query TEXT,
+            source TEXT,
+            results_count INTEGER DEFAULT 0,
+            started_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            notes TEXT
+        )
+    """)
+    con.execute("""
+        CREATE TABLE IF NOT EXISTS result_sources (
+            id INTEGER PRIMARY KEY,
+            result_id INTEGER NOT NULL,
+            engine TEXT NOT NULL,
+            query TEXT NOT NULL,
+            discovered_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(result_id, engine, query),
+            FOREIGN KEY(result_id) REFERENCES search_results(id)
+        )
+    """)
     con.commit()
-    con.close()
+    return con
+
 
 def save(query, title, url, snippet, engine):
-    url = canonical(url)
-    if not url:
+    normalized = canonical(url)
+    if not normalized:
         return False
-    con = sqlite3.connect(DB)
-    cur = con.cursor()
-    cur.execute("SELECT id FROM search_results WHERE url=?", (url,))
-    row = cur.fetchone()
-    is_new = row is None
-    if is_new:
+    con = connect()
+    try:
+        domain = urlparse(normalized).netloc
+        cur = con.cursor()
         cur.execute("""
-        INSERT OR IGNORE INTO search_results
-        (query,title,url,snippet,engine,domain,relevance_score)
-        VALUES(?,?,?,?,?,?,?)
-        """, (query,title,url,snippet,engine,urlparse(url).netloc,0))
-        cur.execute("SELECT id FROM search_results WHERE url=?", (url,))
-        row = cur.fetchone()
-        is_new = cur.rowcount > 0 if row is None else is_new
-    if row:
-        cur.execute("""
-        INSERT OR IGNORE INTO result_sources(result_id,engine,query)
-        VALUES(?,?,?)
-        """, (row[0],engine,query))
-    con.commit()
-    con.close()
-    return is_new
+            INSERT OR IGNORE INTO search_results
+            (query,title,url,snippet,engine,domain,relevance_score)
+            VALUES(?,?,?,?,?,?,0)
+        """, (query, title, normalized, snippet, engine, domain))
+        is_new = cur.rowcount == 1
+        row = cur.execute(
+            "SELECT id FROM search_results WHERE url=?", (normalized,)
+        ).fetchone()
+        if row:
+            cur.execute("""
+                INSERT OR IGNORE INTO result_sources(result_id,engine,query)
+                VALUES(?,?,?)
+            """, (row[0], engine, query))
+        con.commit()
+        return is_new
+    finally:
+        con.close()
 
-def bing(q):
-    u = "https://www.bing.com/search"
-    r = requests.get(u, params={"q":q,"format":"rss"}, headers=HEADERS, timeout=TIMEOUT)
-    r.raise_for_status()
-    f = feedparser.parse(r.text)
-    return [(x.get("title",""),x.get("link",""),x.get("summary","")) for x in f.entries]
 
-def google_news(q):
-    u = "https://news.google.com/rss/search"
-    r = requests.get(u, params={"q":q+"&hl=fa&gl=IR&ceid=IR:fa"}, headers=HEADERS, timeout=TIMEOUT)
-    r.raise_for_status()
-    f = feedparser.parse(r.text)
-    return [(x.get("title",""),x.get("link",""),x.get("summary","")) for x in f.entries]
+def parse_feed(response):
+    feed = feedparser.parse(response.content)
+    entries = []
+    for item in feed.entries:
+        entries.append((
+            item.get("title", "").strip(),
+            item.get("link", "").strip(),
+            item.get("summary", "").strip()
+        ))
+    return entries
 
-def duckduckgo(q):
-    u = "https://html.duckduckgo.com/html/"
-    r = requests.post(u, data={"q":q}, headers=HEADERS, timeout=TIMEOUT)
-    r.raise_for_status()
+
+def bing(query):
+    response = requests.get(
+        "https://www.bing.com/search",
+        params={"q": query, "format": "rss", "cc": "IR",
+                "setlang": "fa-IR", "mkt": "fa-IR"},
+        headers=HEADERS, timeout=TIMEOUT
+    )
+    response.raise_for_status()
+    return parse_feed(response)
+
+
+def google_news(query):
+    response = requests.get(
+        "https://news.google.com/rss/search",
+        params={"q": query, "hl": "fa", "gl": "IR", "ceid": "IR:fa"},
+        headers=HEADERS, timeout=TIMEOUT
+    )
+    response.raise_for_status()
+    return parse_feed(response)
+
+
+def duckduckgo(query):
     from bs4 import BeautifulSoup
-    soup = BeautifulSoup(r.text, "html.parser")
-    out = []
-    for a in soup.select("a.result__a"):
-        box = a.find_parent(class_="result")
-        sn = box.select_one(".result__snippet") if box else None
-        out.append((a.get_text(" ",strip=True),a.get("href",""),sn.get_text(" ",strip=True) if sn else ""))
-    return out
+    response = requests.post(
+        "https://html.duckduckgo.com/html/",
+        data={"q": query}, headers=HEADERS, timeout=TIMEOUT
+    )
+    response.raise_for_status()
+    soup = BeautifulSoup(response.text, "html.parser")
+    output = []
+    for anchor in soup.select("a.result__a"):
+        box = anchor.find_parent(class_="result")
+        snippet = box.select_one(".result__snippet") if box else None
+        output.append((
+            anchor.get_text(" ", strip=True),
+            anchor.get("href", ""),
+            snippet.get_text(" ", strip=True) if snippet else ""
+        ))
+    return output
 
-def mojeek(q):
-    u = "https://www.mojeek.com/search"
-    r = requests.get(u, params={"q":q}, headers=HEADERS, timeout=TIMEOUT)
-    r.raise_for_status()
+
+def mojeek(query):
     from bs4 import BeautifulSoup
-    soup = BeautifulSoup(r.text, "html.parser")
-    out = []
-    for a in soup.select("a.ob"):
-        box = a.find_parent()
-        out.append((a.get_text(" ",strip=True),a.get("href",""),box.get_text(" ",strip=True)[:500] if box else ""))
-    return out
+    response = requests.get(
+        "https://www.mojeek.com/search",
+        params={"q": query}, headers=HEADERS, timeout=TIMEOUT
+    )
+    response.raise_for_status()
+    soup = BeautifulSoup(response.text, "html.parser")
+    output = []
+    for anchor in soup.select("a.ob"):
+        box = anchor.find_parent()
+        output.append((
+            anchor.get_text(" ", strip=True),
+            anchor.get("href", ""),
+            box.get_text(" ", strip=True)[:500] if box else ""
+        ))
+    return output
+
 
 ENGINES = {
     "bing": bing,
     "google_news": google_news,
     "duckduckgo": duckduckgo,
-    "mojeek": mojeek
+    "mojeek": mojeek,
 }
 
+
+def record_run(query, engine, received, new, error, elapsed):
+    con = connect()
+    try:
+        con.execute("""
+            INSERT INTO search_runs(query,source,results_count,notes)
+            VALUES(?,?,?,?)
+        """, (
+            query, engine, received,
+            f"received={received}; new_unique_urls={new}; "
+            f"errors={1 if error else 0}; seconds={elapsed:.1f}; "
+            f"error_detail={error[:300] if error else ''}"
+        ))
+        con.commit()
+    finally:
+        con.close()
+
+
 def run(queries):
-    setup()
-    for q in queries:
-        for name, fn in ENGINES.items():
-            received = new = errors = 0
+    connect().close()
+    for query in queries:
+        for name, function in ENGINES.items():
             started = time.time()
+            received = new = 0
+            error = ""
             try:
-                results = fn(q)
+                results = function(query)
                 received = len(results)
-                for title,url,snippet in results:
-                    if save(q,title,url,snippet,name):
+                for title, url, snippet in results:
+                    if save(query, title, url, snippet, name):
                         new += 1
-            except Exception as e:
-                errors += 1
-                print("ERROR", name, str(e)[:250])
-            con = sqlite3.connect(DB)
-            con.execute(
-                "INSERT INTO search_runs(query,source,results_count,notes) VALUES(?,?,?,?)",
-                (q,name,received,
-                 f"received={received}; new_unique_urls={new}; errors={errors}; seconds={time.time()-started:.1f}")
+            except Exception as exc:
+                error = f"{type(exc).__name__}: {exc}"
+            elapsed = time.time() - started
+            record_run(query, name, received, new, error, elapsed)
+            print(
+                f"{name}: received={received}, new={new}, "
+                f"errors={1 if error else 0}, seconds={elapsed:.1f}"
             )
-            con.commit()
-            con.close()
-            print(f"{name}: received={received}, new={new}, errors={errors}")
+            if error:
+                print("  ERROR:", error[:250])
             time.sleep(2)
 
+
 if __name__ == "__main__":
-    with open("data/queries.txt", encoding="utf-8") as f:
-        queries = [x.strip() for x in f if x.strip() and not x.startswith("#")]
+    if not QUERY_FILE.exists():
+        raise SystemExit(f"فایل عبارت‌های جست‌وجو پیدا نشد: {QUERY_FILE}")
+    queries = [
+        line.strip()
+        for line in QUERY_FILE.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    if not queries:
+        raise SystemExit("فایل queries.txt خالی است؛ عبارتی برای جست‌وجو وجود ندارد.")
+    print(f"FOOD RADAR | queries={len(queries)} | engines={len(ENGINES)}")
+    print("Database:", DB)
     run(queries)
