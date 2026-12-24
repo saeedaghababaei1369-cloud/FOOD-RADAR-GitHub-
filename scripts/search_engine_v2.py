@@ -163,6 +163,9 @@ def classify_result(title, snippet, url, score):
     negatives = [w for w in NEGATIVE if _term_present(text, w)]
     if negatives and not products:
         return "irrelevant", "unrelated_topic:" + ",".join(negatives[:3])
+    domain = (urlparse(url).hostname or "").lower()
+    if domain == "news.google.com" and products:
+        return "review", "news_aggregator_requires_original_source"
     if products and trade and score >= 12:
         return "high_potential", "product_and_trade_intent"
     if products and score >= 5:
