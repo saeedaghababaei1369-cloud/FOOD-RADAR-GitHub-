@@ -23,16 +23,28 @@ TRACKING_KEYS = {
     "ref_src"
 }
 
-POSITIVE = [
-    "شکر", "قند", "فروش", "عمده", "تناژ", "تن", "کیلو",
-    "قیمت", "بارگیری", "انبار", "کارخانه", "واردات",
-    "تامین", "تأمین", "پخش", "بنکدار", "برزیلی",
-    "sugar", "wholesale", "bulk", "supplier", "refinery"
+PRODUCT_TERMS = [
+    "شکر", "قند", "شکر خام", "شکر سفید", "شکر تصفیه", "شکر برزیلی",
+    "نیشکر", "قند و شکر", "sugar", "raw sugar", "refined sugar",
+    "white sugar", "cane sugar", "brown sugar", "sucrose", "icumsa",
+    "icumsa 45", "icumsa45", "vhp", "vvhp", "crystal sugar",
+    "açúcar", "acucar", "azúcar", "sucre", "سكر", "السكر"
+]
+TRADE_TERMS = [
+    "فروش", "خرید", "قیمت", "عمده", "تناژ", "هر تن", "تن در",
+    "کیلو", "بارگیری", "انبار", "کارخانه", "واردات", "تامین",
+    "تأمین", "پخش", "بنکدار", "فروشنده", "واردکننده", "صادرکننده",
+    "قیمت همکاری", "مستقیم", "بدون واسطه", "موجودی", "عرضه",
+    "supplier", "wholesale", "bulk", "refinery", "exporter",
+    "importer", "mill direct", "metric ton", "mt", "fob", "cif",
+    "quotation", "offer", "stock", "distributor", "manufacturer",
+    "atacado", "fornecedor", "exportação", "preço", "tonelada",
+    "مورد", "جملة", "تصدير", "سعر الطن"
 ]
 NEGATIVE = [
     "basketball", "football", "carmax", "lexus", "gym",
     "domain reselling", "university", "soapbox", "gaming",
-    "بازی", "ورزش", "دانشگاه", "خودرو"
+    "بازی", "ورزش", "دانشگاه", "خودرو", "دستور پخت", "طرز تهیه"
 ]
 TARGET_DOMAINS = [
     "buskool.com", "divar.ir", "sheypoor.com",
@@ -40,32 +52,44 @@ TARGET_DOMAINS = [
 ]
 
 
+def _term_present(text, term):
+    """Avoid short-token substring noise while supporting Persian/Arabic scripts."""
+    term = term.lower().strip()
+    if not term:
+        return False
+    if all(ord(ch) < 128 for ch in term):
+        import re
+        return re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])", text) is not None
+    return term in text
+
+
 def score_result(title, snippet, url):
-    """Score commercial intent more heavily than incidental keyword matches."""
+    """Score product identity, trade intent, source quality and evidence separately."""
     title_text = (title or "").lower()
-    snippet_text = (snippet or "").lower()
-    url_text = (url or "").lower()
-    text = f"{title_text} {snippet_text} {url_text}"
+    body_text = f"{snippet or ''} {url or ''}".lower()
+    all_text = f"{title_text} {body_text}"
     score = 0
     reasons = []
-    title_hits = [w for w in POSITIVE if w.lower() in title_text]
-    body_hits = [w for w in POSITIVE if w.lower() in snippet_text or w.lower() in url_text]
-    for word in title_hits:
-        score += 3
-        reasons.append("+title:" + word)
-    for word in body_hits:
-        score += 1
-        reasons.append("+body:" + word)
-    commercial = ("فروش", "خرید", "قیمت", "عمده", "تناژ", "supplier",
-                  "wholesale", "exporter", "importer", "قیمت همکاری")
-    commercial_hits = [w for w in commercial if w in text]
-    score += min(6, len(commercial_hits) * 2)
-    if commercial_hits:
-        reasons.append("+commercial_intent:" + ",".join(commercial_hits[:5]))
-    for word in NEGATIVE:
-        if word.lower() in text:
-            score -= 6
-            reasons.append("-" + word)
+    title_products = [w for w in PRODUCT_TERMS if _term_present(title_text, w)]
+    body_products = [w for w in PRODUCT_TERMS if _term_present(body_text, w)]
+    title_trade = [w for w in TRADE_TERMS if _term_present(title_text, w)]
+    body_trade = [w for w in TRADE_TERMS if _term_present(body_text, w)]
+    score += min(15, len(title_products) * 4)
+    score += min(8, len(body_products) * 2)
+    score += min(12, len(title_trade) * 3)
+    score += min(8, len(body_trade) * 2)
+    if title_products:
+        reasons.append("+title_product:" + ",".join(title_products[:5]))
+    if body_products:
+        reasons.append("+body_product:" + ",".join(body_products[:5]))
+    if title_trade:
+        reasons.append("+title_trade:" + ",".join(title_trade[:5]))
+    if body_trade:
+        reasons.append("+body_trade:" + ",".join(body_trade[:5]))
+    negative_hits = [w for w in NEGATIVE if _term_present(all_text, w)]
+    if negative_hits:
+        score -= min(12, len(negative_hits) * 6)
+        reasons.append("-noise:" + ",".join(negative_hits[:4]))
     domain = (urlparse(url).hostname or "").lower()
     if any(domain == item or domain.endswith("." + item) for item in TARGET_DOMAINS):
         score += 2
@@ -77,23 +101,21 @@ def score_result(title, snippet, url):
 
 
 def classify_result(title, snippet, url, score):
-    """Keep every discovery, but distinguish actionable commercial leads from noise."""
+    """Retain all results; label leads using independent product and trade evidence."""
     text = f"{title or ''} {snippet or ''} {url or ''}".lower()
-    product_hits = sum(1 for word in ("شکر", "قند", "sugar", "acucar", "سكر", "icumsa")
-                       if word in text)
-    trade_hits = sum(1 for word in ("فروش", "خرید", "قیمت", "عمده", "تناژ",
-                                    "supplier", "wholesale", "exporter", "importer",
-                                    "فروشنده", "واردکننده", "صادرکننده")
-                     if word in text)
-    negative_hits = sum(1 for word in NEGATIVE if word.lower() in text)
-    if negative_hits and score < 5:
-        return "irrelevant", "noise_or_unrelated_topic"
-    if product_hits and trade_hits and score >= 9:
+    products = [w for w in PRODUCT_TERMS if _term_present(text, w)]
+    trade = [w for w in TRADE_TERMS if _term_present(text, w)]
+    negatives = [w for w in NEGATIVE if _term_present(text, w)]
+    if negatives and not products:
+        return "irrelevant", "unrelated_topic:" + ",".join(negatives[:3])
+    if products and trade and score >= 12:
         return "high_potential", "product_and_trade_intent"
-    if product_hits and score >= 4:
-        return "review", "possible_product_lead"
-    return "low_relevance", "insufficient_product_or_trade_evidence"
-
+    if products and (trade or score >= 5):
+        return "review", "product_match_requires_supplier_verification"
+    if products:
+        return "review", "product_match_without_clear_trade_intent"
+    return "low_relevance", "no_reliable_product_match"
+}
 
 def canonical(url):
     """Normalize URLs without discarding meaningful product/listing IDs."""
