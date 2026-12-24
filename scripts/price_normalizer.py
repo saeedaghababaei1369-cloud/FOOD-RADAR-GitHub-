@@ -19,8 +19,8 @@ CURRENCY = {
 UNIT_PATTERNS = [
     (r"(?:/\s*mt\b|\bper\s+metric\s+ton\b|\bmetric\s+ton(?:ne)?\b|\bpor\s+tonelada\b|هر\s*تن|/\s*ton\b)", "metric_ton"),
     (r"(?:/\s*kg\b|\bper\s+kg\b|\bpor\s+kg\b|\bpor\s+quilo\b|هر\s*کیلو(?:گرم)?|/\s*کیلو(?:گرم)?)", "kg"),
-    (r"(?:\b50\s*kg\s*(?:bag|bags|sack)\b|کیسه\s*۵۰\s*کیلویی)", "50kg_bag"),
-    (r"(?:\b25\s*kg\s*(?:bag|bags|sack)\b|کیسه\s*۲۵\s*کیلویی)", "25kg_bag"),
+    (r"(?:\b50\s*kg\s*(?:bag|bags|sack)\b|کیسه\s*50\s*کیلویی)", "50kg_bag"),
+    (r"(?:\b25\s*kg\s*(?:bag|bags|sack)\b|کیسه\s*25\s*کیلویی)", "25kg_bag"),
     (r"(?:\bper\s+liter\b|\bpor\s+litro\b|/\s*l\b|هر\s*لیتر)", "liter"),
 ]
 
