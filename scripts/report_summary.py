@@ -40,7 +40,7 @@ def main():
     top = [
         dict(row) for row in con.execute("""
             SELECT title,url,domain,relevance_score,relevance_reason,
-                   quality_status,quality_reason,found_at
+                   quality_status,product_category,quality_reason,found_at
             FROM search_results
             WHERE quality_status IN ('high_potential','review')
             ORDER BY CASE quality_status WHEN 'high_potential' THEN 0 ELSE 1 END,
@@ -63,7 +63,7 @@ def main():
     """).fetchone():
         extracted_suppliers = [
             dict(row) for row in con.execute("""
-                SELECT url,domain,title,seller,products,structured_offers,status,fetched_at
+                SELECT url,domain,title,seller,products,structured_offers,normalized_prices,status,fetched_at
                 FROM page_fetches
                 WHERE COALESCE(seller,'') <> ''
                    OR COALESCE(products,'') NOT IN ('','[]')
@@ -72,6 +72,23 @@ def main():
                 LIMIT 30
             """)
         ]
+    product_category_counts = {
+        row["product_category"] or "unclassified": row["count"]
+        for row in con.execute("""
+            SELECT product_category, COUNT(*) AS count
+            FROM search_results GROUP BY product_category
+        """)
+    }
+    normalized_price_pages = 0
+    if con.execute("""
+        SELECT 1 FROM sqlite_master WHERE type='table' AND name='page_fetches'
+    """).fetchone():
+        columns = {row[1] for row in con.execute("PRAGMA table_info(page_fetches)")}
+        if "normalized_prices" in columns:
+            normalized_price_pages = con.execute("""
+                SELECT COUNT(*) FROM page_fetches
+                WHERE COALESCE(normalized_prices,'') NOT IN ('','[]')
+            """).fetchone()[0]
     latest = con.execute(
         "SELECT MAX(started_at) FROM search_runs"
     ).fetchone()[0]
@@ -84,6 +101,8 @@ def main():
         "latest_search_run": latest,
         "engines": dict(engines),
         "quality_counts": quality_counts,
+        "product_category_counts": product_category_counts,
+        "normalized_price_pages": normalized_price_pages,
         "actionable_candidates": len(top),
         "page_extraction_status": page_stats,
         "top_relevance_results": top,
@@ -96,6 +115,8 @@ def main():
         "result_source_links_total": source_total,
         "engines": dict(engines),
         "quality_counts": quality_counts,
+        "product_category_counts": product_category_counts,
+        "normalized_price_pages": normalized_price_pages,
         "actionable_candidates": len(top),
         "page_extraction_status": page_stats,
         "summary_file": str(OUT),
