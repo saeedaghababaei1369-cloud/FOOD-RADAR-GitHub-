@@ -272,5 +272,15 @@ class DatabaseTests(unittest.TestCase):
         self.assertTrue(any("sugar" in q.lower() for q in day_one))
         self.assertTrue(any("rice" in q.lower() for q in day_one))
 
+    def test_normalizes_brazilian_currency_and_european_decimal_format(self):
+        from scripts.price_normalizer import normalize_price_evidence
+        parsed = normalize_price_evidence("R$ 1.234,56 por kg; USD 1,250.75 per metric ton")
+        brl = next(item for item in parsed if item["currency"] == "BRL")
+        usd = next(item for item in parsed if item["currency"] == "USD")
+        self.assertEqual(brl["amount"], 1234.56)
+        self.assertEqual(brl["unit"], "kg")
+        self.assertEqual(usd["amount"], 1250.75)
+        self.assertEqual(usd["unit"], "metric_ton")
+
 if __name__ == "__main__":
     unittest.main()
