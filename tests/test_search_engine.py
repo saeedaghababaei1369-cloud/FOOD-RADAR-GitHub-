@@ -4,7 +4,7 @@ from pathlib import Path
 
 from scripts.database import initialize
 from bs4 import BeautifulSoup
-from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch, extract_commercial_terms)
+from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch, extract_commercial_terms, robots_allowed)
 from scripts.search_engine_v2 import (
     ACTIVE_ENGINES, canonical, save, score_result, classify_result, detect_product_category, bing_html, select_daily_queries
 )
@@ -307,6 +307,17 @@ class DatabaseTests(unittest.TestCase):
         self.assertIn("Santos", terms["ports"])
         self.assertIn("Bandar Abbas", terms["ports"])
         self.assertIn("Brazil", terms["origin_country_mentions"])
+
+    def test_robots_policy_is_cached_per_origin(self):
+        from unittest.mock import Mock, patch
+        import requests
+        session = requests.Session()
+        response = Mock(status_code=404)
+        with patch("scripts.page_extractor.public_http_url", return_value=True), \
+             patch("scripts.page_extractor.safe_get", return_value=response) as fetch:
+            self.assertTrue(robots_allowed("https://example.com/a", session))
+            self.assertTrue(robots_allowed("https://example.com/b", session))
+            fetch.assert_called_once()
 
 if __name__ == "__main__":
     unittest.main()
