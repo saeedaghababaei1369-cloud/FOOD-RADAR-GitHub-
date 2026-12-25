@@ -668,12 +668,12 @@ def _contains_product_term(text, term):
 def quarantine_legacy_price_evidence(con):
     """Recheck old price rows against their local product and explicit unit evidence."""
     rows = con.execute("""
-        SELECT id,url,product,amount,unit,raw_evidence,review_required,review_reasons
+        SELECT id,url,product,amount,currency,unit,raw_evidence,review_required,review_reasons
         FROM price_evidence
     """).fetchall()
     for row in rows:
         product_text = row[2] or ""
-        raw = digits(row[5] or "")
+        raw = digits(row[6] or "")
         category_matches = []
         for category, terms in PRODUCT_CATEGORIES.items():
             hits = [term for term in terms if _contains_product_term(product_text, term)]
@@ -694,7 +694,10 @@ def quarantine_legacy_price_evidence(con):
             )):
                 reasons.append("sugar_substitute_not_commodity_sugar")
 
-        unit = row[4] or ""
+        currency = row[4] or ""
+        if currency != "IRR_TOMAN":
+            reasons.append("legacy_non_toman_price_not_domestic_comparable")
+        unit = row[5] or ""
         if not unit:
             reasons.append("legacy_missing_explicit_unit")
         if unit == "kg":
@@ -718,7 +721,7 @@ def quarantine_legacy_price_evidence(con):
         if reasons:
             old_reasons = []
             try:
-                old_reasons = json.loads(row[7] or "[]")
+                old_reasons = json.loads(row[8] or "[]")
             except (TypeError, json.JSONDecodeError):
                 old_reasons = []
             merged = list(dict.fromkeys(old_reasons + reasons))
@@ -856,7 +859,14 @@ def store_fetch(con, url, status, result=None):
             json.dumps(item.get("review_reasons", []), ensure_ascii=False)
         ))
         # Keep questionable evidence auditable, but do not pollute trusted price history.
-        if product and item.get("unit") and not item.get("review_required"):
+        signals = result.get("commercial_signals", {})
+        if (
+            product and item.get("unit") and not item.get("review_required")
+            and currency == "IRR_TOMAN"
+            and signals.get("iran_local_presence")
+            and not signals.get("source_is_not_supplier")
+            and not is_global_price_reference(raw_evidence)
+        ):
             con.execute("""
                 INSERT INTO price_history(product,seller,price,currency,unit,source_url,quality_status)
                 SELECT ?,?,?,?,?,?,'trusted'
