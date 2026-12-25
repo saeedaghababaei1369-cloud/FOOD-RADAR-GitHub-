@@ -881,8 +881,8 @@ class DatabaseTests(unittest.TestCase):
         from scripts.price_normalizer import normalize_price_evidence
         items = normalize_price_evidence("گلوکز گالن ۴۵ کیلوگرمی ۷,۱۱۰,۰۰۰ تومان")
         self.assertTrue(items)
-        self.assertIsNone(items[0]["unit"])
-        self.assertTrue(items[0]["review_required"])
+        self.assertEqual(items[0]["unit"], "45kg_pack")
+        self.assertFalse(items[0]["review_required"])
 
     def test_sugar_substitute_prices_are_not_sugar_commodity_prices(self):
         from scripts.price_normalizer import normalize_price_evidence
