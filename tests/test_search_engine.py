@@ -231,6 +231,25 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(status, "review")
         self.assertEqual(reason, "supplier_candidate_location_requires_verification")
 
+    def test_sugar_query_does_not_promote_other_product_category(self):
+        from scripts.search_engine_v2 import score_result
+        score, _, _ = score_result(
+            "کارخانه تولید نبات عمده تبریز",
+            "فروش مستقیم نبات و نبات چوبی",
+            "https://advieh.example.ir/nabat",
+            expected_category="sugar"
+        )
+        self.assertEqual(score, 0)
+        status, reason = classify_result(
+            "کارخانه تولید نبات عمده تبریز",
+            "فروش مستقیم نبات و نبات چوبی",
+            "https://advieh.example.ir/nabat",
+            35,
+            expected_category="sugar"
+        )
+        self.assertEqual(status, "low_relevance")
+        self.assertEqual(reason, "query_product_mismatch_expected_sugar")
+
     def test_iran_locality_evidence_upgrades_local_supplier_candidate(self):
         from scripts.search_engine_v2 import iran_locality_evidence
         evidence = iran_locality_evidence(
