@@ -83,6 +83,13 @@ def extract(url, session):
 
 
 def main():
+    try:
+        from scripts.product_config import load_active_products
+    except ModuleNotFoundError:
+        from product_config import load_active_products
+    if not load_active_products():
+        print("خزنده قدیمی نیز قفل است: هیچ کالایی فعال نشده و هیچ URL واکشی نمی‌شود.")
+        return
     URL_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     if not URL_FILE.exists():
