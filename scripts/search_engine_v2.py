@@ -25,9 +25,9 @@ TRACKING_KEYS = {
 }
 
 try:
-    from scripts.market_taxonomy import PRODUCT_CATEGORIES
+    from scripts.market_taxonomy import PRODUCT_CATEGORIES, COMPETITIVE_DISTRIBUTION_SIGNALS
 except ModuleNotFoundError:  # direct execution: python scripts/search_engine_v2.py
-    from market_taxonomy import PRODUCT_CATEGORIES
+    from market_taxonomy import PRODUCT_CATEGORIES, COMPETITIVE_DISTRIBUTION_SIGNALS
 
 PRODUCT_TERMS = list(dict.fromkeys(
     term for terms in PRODUCT_CATEGORIES.values() for term in terms
@@ -180,12 +180,15 @@ def score_result(title, snippet, url):
     title_trade = [w for w in TRADE_TERMS if _term_present(title_text, w)]
     body_trade = [w for w in TRADE_TERMS if _term_present(body_text, w)]
     logistics_hits = [w for w in LOGISTICS_TERMS if _term_present(all_text, w)]
+    focused_scale_hits = [w for w in COMPETITIVE_DISTRIBUTION_SIGNALS if _term_present(all_text, w)]
     score += min(15, len(title_products) * 4)
     score += min(8, len(body_products) * 2)
     score += min(12, len(title_trade) * 3)
     score += min(8, len(body_trade) * 2)
     # Distribution/logistics is a discovery clue, not proof of seller identity.
     score += min(8, len(logistics_hits) * 2)
+    # High-volume/focused assortment claims are useful discovery clues, not proof of capital.
+    score += min(8, len(focused_scale_hits) * 2)
     local_evidence = iran_locality_evidence(all_text, url)
     if local_evidence:
         score += min(5, len(local_evidence) * 2)
@@ -200,6 +203,8 @@ def score_result(title, snippet, url):
         reasons.append("+body_trade:" + ",".join(body_trade[:5]))
     if logistics_hits:
         reasons.append("+distribution_logistics_clue:" + ",".join(logistics_hits[:6]))
+    if focused_scale_hits:
+        reasons.append("+focused_high_volume_distribution_signal:" + ",".join(focused_scale_hits[:6]))
     negative_hits = [w for w in NEGATIVE if _term_present(all_text, w)]
     if negative_hits:
         score -= min(12, len(negative_hits) * 6)
