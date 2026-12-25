@@ -5,9 +5,11 @@ from urllib.parse import urlparse
 try:
     from scripts.product_config import load_active_products
     from scripts.search_engine_v2 import detect_product_category
+    from scripts.database import initialize as initialize_database
 except ModuleNotFoundError:
     from product_config import load_active_products
     from search_engine_v2 import detect_product_category
+    from database import initialize as initialize_database
 
 ACTIVE_PRODUCTS = load_active_products()
 if not ACTIVE_PRODUCTS:
@@ -67,8 +69,10 @@ def add_column(con, table, column, definition):
         con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 DB.parent.mkdir(parents=True, exist_ok=True)
-con = sqlite3.connect(DB)
-con.execute("PRAGMA journal_mode=WAL")
+# Initialize/migrate the shared schema before the legacy collector touches it.
+# This keeps direct runs safe even when the scheduled workflow was not used.
+con = initialize_database(DB)
+con.execute("PRAGMA busy_timeout=30000")
 
 add_column(con, "search_results", "relevance_score", "INTEGER DEFAULT 0")
 add_column(con, "search_results", "relevance_reason", "TEXT")
