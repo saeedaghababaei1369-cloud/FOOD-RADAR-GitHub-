@@ -1,5 +1,7 @@
 {
   "enabled": true,
-  "active_products": ["sugar"],
-  "note": "User explicitly activated sugar as the initial sample product. Search only this product until the user changes the active list."
+  "active_products": [
+    "sugar"
+  ],
+  "note": "User explicitly activated sugar only. Search only sugar until user changes the active list. Six nonblocked public search providers are enabled for live verification; no other product is activated."
 }
