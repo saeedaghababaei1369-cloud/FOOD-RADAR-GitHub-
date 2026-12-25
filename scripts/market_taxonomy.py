@@ -118,6 +118,7 @@ PRODUCT_CATEGORIES = {
     "biscuits": ["بیسکویت", "بیسکوئیت", "بیسکویت عمده", "biscuits", "cookies", "crackers"],
     "wafers": ["ویفر", "ویفر شکلاتی", "wafer", "wafers"],
     "chocolate": ["شکلات", "شکلات تخته ای", "شکلات پذیرایی", "chocolate", "chocolate bars"],
+    "rock_candy": ["نبات", "نبات شاخه", "نبات چوبی", "نبات تخته", "rock candy"],
     "confectionery": ["آبنبات", "آبنباتی", "نبات", "تافی", "آدامس", "شیرینی بسته بندی", "candy", "toffee", "chewing gum", "confectionery", "rock candy"],
     "jam": ["مربا", "مربای هویج", "مربای آلبالو", "jam", "fruit preserves"],
     "honey": ["عسل", "عسل بسته بندی", "honey"],
@@ -162,3 +163,15 @@ COMPETITIVE_DISTRIBUTION_SIGNALS = [
     "competitive wholesale price", "volume discount", "truckload stock",
     "direct factory purchasing", "high stock turnover",
 ]
+
+# Many products intentionally map to more than one route to market.
+# The resulting channel list is multi-valued, never a single forced category.
+PRODUCT_CHANNELS = {}
+for _channel_id, _channel in MARKET_CHANNELS.items():
+    for _product_id in _channel.get("products", []):
+        PRODUCT_CHANNELS.setdefault(_product_id, []).append(_channel_id)
+
+CHANNEL_CUSTOMERS = {
+    channel_id: list(channel.get("customers", []))
+    for channel_id, channel in MARKET_CHANNELS.items()
+}
