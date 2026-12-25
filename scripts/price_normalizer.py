@@ -74,10 +74,15 @@ def normalize_price_evidence(raw_text, product_terms=None):
     text = (raw_text or "").translate(DIGIT_MAP)
     results = []
     currency_tokens = sorted(CURRENCY, key=len, reverse=True)
-    currency_re = "|".join(re.escape(x) for x in currency_tokens)
+    prefix_currency_tokens = [
+        token for token in currency_tokens
+        if CURRENCY[token] not in ("IRR_TOMAN", "IRR")
+    ]
+    prefix_currency_re = "|".join(re.escape(x) for x in prefix_currency_tokens)
+    suffix_currency_re = "|".join(re.escape(x) for x in currency_tokens)
     patterns = [
-        re.compile(rf"(?P<currency>{currency_re})\s*(?P<amount>{AMOUNT})", re.I),
-        re.compile(rf"(?P<amount>{AMOUNT})\s*(?P<currency>{currency_re})", re.I),
+        re.compile(rf"(?P<currency>{prefix_currency_re})\s*(?P<amount>{AMOUNT})", re.I),
+        re.compile(rf"(?P<amount>{AMOUNT})\s*(?P<currency>{suffix_currency_re})", re.I),
     ]
     matches = sorted(
         (match for pattern in patterns for match in pattern.finditer(text)),
