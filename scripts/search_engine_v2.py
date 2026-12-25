@@ -42,6 +42,7 @@ PRODUCT_CATEGORIES = {
     "beans": ["لوبیا", "لوبیا چیتی", "لوبیا قرمز", "beans", "kidney beans"],
     "chickpeas": ["نخود", "chickpea", "chickpeas"],
     "milk_powder": ["پودر شیر", "شیر خشک", "milk powder", "skimmed milk powder", "dairy powder"],
+    "tea": ["چای", "چای سیاه", "چای سبز", "چای خارجی", "چای ایرانی", "tea", "black tea", "green tea", "loose leaf tea", "ctc tea", "orthodox tea", "tea bags"],
     "poultry": ["مرغ", "گوشت مرغ", "chicken", "poultry"],
     "tomato_paste": ["رب گوجه", "رب گوجه فرنگی", "tomato paste"],
 }
