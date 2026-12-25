@@ -71,6 +71,40 @@ def select_daily_queries(queries, day=None, daily_limit=None):
     if day is None:
         day = datetime.now(timezone.utc).date()
     day_index = day.toordinal()
+    categories = list(PRODUCT_CATEGORIES)
+    buckets = {
+        category: [q for q in unique if detect_product_category(q) == category]
+        for category in categories
+    }
+
+    # When the budget can cover all categories, preserve full category coverage first.
+    if daily_limit >= len(categories):
+        selected = []
+        selected_set = set()
+        for category in categories:
+            bucket = buckets[category]
+            if bucket and len(selected) < daily_limit:
+                query = bucket[day_index % len(bucket)]
+                if query not in selected_set:
+                    selected.append(query)
+                    selected_set.add(query)
+        if len(selected) < daily_limit and categories:
+            offset = day_index % len(categories)
+            for category in categories[offset:] + categories[:offset]:
+                candidates = [q for q in buckets[category] if q not in selected_set]
+                if candidates and len(selected) < daily_limit:
+                    query = candidates[(day_index // max(1, len(categories))) % len(candidates)]
+                    selected.append(query)
+                    selected_set.add(query)
+        remaining = [q for q in unique if q not in selected_set]
+        needed = max(0, daily_limit - len(selected))
+        if remaining and needed:
+            start = (day_index * needed) % len(remaining)
+            selected.extend(
+                remaining[(start + offset) % len(remaining)]
+                for offset in range(min(needed, len(remaining)))
+            )
+        return list(dict.fromkeys(selected))[:daily_limit]
 
     # Avoid spending a small daily budget on only narrow social-site or exact-phrase queries.
     # One broad commercial query, one supply-chain query, and one channel query
