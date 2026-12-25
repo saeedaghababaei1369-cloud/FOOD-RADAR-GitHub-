@@ -798,7 +798,7 @@ def migrate_non_supplier_page_records(con):
             signals["iran_local_presence"] = bool(evidence)
             signals["source_role"] = source_kind
             signals["source_is_not_supplier"] = False
-            if is_platform_brand_seller(url, seller):
+            if not is_valid_seller_identity(url, seller):
                 seller = ""
             signals["seller_identity_verified"] = bool(seller)
             signals["seller_identity_status"] = (
@@ -873,7 +873,7 @@ def quarantine_legacy_price_evidence(con):
             (row[1],)
         ).fetchone()
         if page_signal_row:
-            if not page_signal_row[0] or is_platform_brand_seller(row[1], page_signal_row[0]):
+            if not is_valid_seller_identity(row[1], page_signal_row[0]):
                 reasons.append("legacy_seller_identity_unverified")
             try:
                 page_signals = json.loads(page_signal_row[1] or "{}")
@@ -967,6 +967,22 @@ def is_platform_brand_seller(url_or_host, seller):
     return bool(normalized_seller) and any(
         normalize_identity_text(name) in normalized_seller
         for name in PLATFORM_BRAND_NAMES.get(host, ())
+    )
+
+
+def is_valid_seller_identity(url_or_host, seller):
+    if not seller or not str(seller).strip():
+        return False
+    normalized = normalize_identity_text(seller)
+    placeholders = {
+        "unknown", "none", "null", "n/a", "na", "admin", "administrator",
+        "seller", "shop", "unknownseller", "نامشخص", "ناشناس", "بدوننام",
+        "مدیرسایت", "مدیر", "پشتیبانی", "تیمپشتیبانی", "فروشگاه", "سایت"
+    }
+    return (
+        normalized not in placeholders
+        and len(normalized) >= 3
+        and not is_platform_brand_seller(url_or_host, seller)
     )
 
 
@@ -1327,7 +1343,7 @@ def extract_page(url, session, product_terms=None):
             )
             if (
                 source_kind in ("news_publisher", "research_publisher", "price_aggregator")
-                or is_platform_brand_seller(final_url, seller)
+                or not is_valid_seller_identity(final_url, seller)
             ):
                 seller = ""
             for tag in soup(["script", "style", "noscript", "svg"]):
@@ -1387,7 +1403,7 @@ def extract_page(url, session, product_terms=None):
             soup if "soup" in locals() else None, final_url,
             product_terms=product_terms
         )
-        commercial_signals["seller_identity_verified"] = bool(seller)
+        commercial_signals["seller_identity_verified"] = is_valid_seller_identity(final_url, seller)
         commercial_signals["seller_identity_status"] = (
             "identified" if seller else "not_established_from_checked_pages"
         )
