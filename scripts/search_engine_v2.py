@@ -39,8 +39,11 @@ def detect_product_category(text):
     for category, terms in PRODUCT_CATEGORIES.items():
         hits = [term for term in terms if _term_present(text, term)]
         if hits:
-            matches.append((len(hits), category))
-    return max(matches)[1] if matches else None
+            # Prefer the most specific matching phrase before raw hit count.
+            # This keeps "تخم مرغ" in eggs rather than poultry because "مرغ"
+            # is a shorter overlapping token.
+            matches.append((max(len(term) for term in hits), len(hits), category))
+    return max(matches)[2] if matches else None
 
 
 def is_domestic_scope_query(query):
