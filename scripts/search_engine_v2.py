@@ -80,26 +80,44 @@ def is_domestic_scope_query(query):
     return bool((query or "").strip())
 
 def select_daily_queries(queries, day=None, daily_limit=50):
-    """Select a rotating, category-balanced daily batch to bound network usage."""
+    """Select a rotating, category-balanced daily batch without starving late categories."""
     unique = list(dict.fromkeys(q.strip() for q in queries if q and q.strip() and is_domestic_scope_query(q)))
     if len(unique) <= daily_limit:
         return unique
     if day is None:
         day = datetime.now(timezone.utc).date()
     day_index = day.toordinal()
+    categories = list(PRODUCT_CATEGORIES)
+    buckets = {
+        category: [q for q in unique if detect_product_category(q) == category]
+        for category in categories
+    }
     selected = []
+    selected_set = set()
 
-    for category, terms in PRODUCT_CATEGORIES.items():
-        bucket = [q for q in unique if detect_product_category(q) == category]
-        quota = 4 if category == "sugar" else 2
-        if not bucket or len(selected) >= daily_limit:
-            continue
-        take = min(quota, len(bucket), daily_limit - len(selected))
-        start = day_index % len(bucket)
-        selected.extend(bucket[(start + offset) % len(bucket)] for offset in range(take))
+    # First pass guarantees one query per represented category before any category gets a second.
+    for category in categories:
+        bucket = buckets[category]
+        if bucket and len(selected) < daily_limit:
+            query = bucket[day_index % len(bucket)]
+            if query not in selected_set:
+                selected.append(query)
+                selected_set.add(query)
 
-    selected = list(dict.fromkeys(selected))
-    remaining = [q for q in unique if q not in set(selected)]
+    # Second pass rotates priority daily, so the 50-query cap does not permanently
+    # starve the last categories when the catalog contains more than 25 categories.
+    if len(selected) < daily_limit and categories:
+        offset = day_index % len(categories)
+        rotated = categories[offset:] + categories[:offset]
+        for category in rotated:
+            bucket = buckets[category]
+            candidates = [q for q in bucket if q not in selected_set]
+            if candidates and len(selected) < daily_limit:
+                query = candidates[(day_index // max(1, len(categories))) % len(candidates)]
+                selected.append(query)
+                selected_set.add(query)
+
+    remaining = [q for q in unique if q not in selected_set]
     needed = max(0, daily_limit - len(selected))
     if remaining and needed:
         start = (day_index * needed) % len(remaining)
