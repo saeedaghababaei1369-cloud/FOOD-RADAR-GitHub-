@@ -520,7 +520,13 @@ def save(query, title, url, snippet, engine):
         best_title = title if row is None or score > (row[1] or 0) else row[2]
         best_snippet = snippet if row is None or score > (row[1] or 0) else row[3]
         best_text = f"{best_title or ''} {best_snippet or ''} {normalized}"
-        product_category = detect_product_category(best_text)
+        detected_category = detect_product_category(best_text)
+        expected_terms = PRODUCT_CATEGORIES.get(query_category, []) if query_category else []
+        product_category = (
+            query_category
+            if expected_terms and any(_term_present(best_text.lower(), term) for term in expected_terms)
+            else detected_category
+        )
         market_channels = PRODUCT_CHANNELS.get(product_category, []) if product_category else []
         supplier_profile_score, supplier_profile_reason = supplier_profile_evidence(
             best_title, best_snippet, normalized, product_category
