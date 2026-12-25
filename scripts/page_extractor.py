@@ -1024,11 +1024,11 @@ def extract_linked_contact_pages(soup, page_url, session, max_pages=3):
 
 def seller_name_from_title(title):
     """Extract only explicit company/brand labels, not generic page headlines."""
-    value = re.sub(r"\\s+", " ", title or "").strip()
+    value = re.sub(r"\s+", " ", title or "").strip()
     if not value:
         return ""
     match = re.search(
-        r"((?:شرکت|گروه صنعتی|گروه|بازرگانی|کارخانه قند|کارخانه شکر)\\s+[^|،,؛-]{2,60})",
+        r"((?:شرکت|گروه صنعتی|گروه|بازرگانی|کارخانه قند|کارخانه شکر)s+[^|،,؛-]{2,60})",
         value
     )
     if match:
