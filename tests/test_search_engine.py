@@ -456,5 +456,11 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(items[0]["unit"], "kg")
 
 
+    def test_default_daily_query_limit_expanded_for_social_discovery(self):
+        selected = select_daily_queries(queries, day=date(2026, 12, 25))
+        self.assertLessEqual(len(selected), 50)
+        self.assertGreater(len(selected), 34)
+
+
 if __name__ == "__main__":
     unittest.main()
