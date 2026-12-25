@@ -114,8 +114,8 @@ class DatabaseTests(unittest.TestCase):
             "فروش شکر برزیلی عمده تناژ", "قیمت هر تن، تأمین مستقیم",
             "https://supplier.example.com/sugar", 18
         )
-        self.assertEqual(status, "high_potential")
-        self.assertEqual(reason, "product_and_trade_intent")
+        self.assertEqual(status, "review")
+        self.assertEqual(reason, "supplier_candidate_location_requires_verification")
 
     def test_multilingual_icumsa_and_trade_scoring(self):
         score, reason, domain = score_result(
@@ -130,7 +130,8 @@ class DatabaseTests(unittest.TestCase):
             "Bulk quotation FOB Santos, 12,500 metric tons",
             "https://exporter.example.com/offer/45", score
         )
-        self.assertEqual(status, "high_potential")
+        self.assertEqual(status, "review")
+        self.assertEqual(_, "supplier_candidate_location_requires_verification")
 
     def test_short_english_tokens_do_not_create_false_positive(self):
         score, _, _ = score_result(
@@ -147,23 +148,26 @@ class DatabaseTests(unittest.TestCase):
         )
         self.assertIn(status, {"low_relevance", "irrelevant"})
 
-    def test_domestic_query_scope_excludes_overseas_export_searches(self):
+    def test_import_export_and_origin_terms_never_hard_exclude_queries(self):
         from scripts.search_engine_v2 import is_domestic_scope_query
-        self.assertTrue(is_domestic_scope_query("فروش شکر برزیلی موجودی انبار ایران قیمت عمده"))
-        self.assertTrue(is_domestic_scope_query("کارخانه قند ایران قیمت درب کارخانه"))
-        self.assertTrue(is_domestic_scope_query("Iran food warehouse wholesale price"))
-        self.assertFalse(is_domestic_scope_query("Brazil sugar exporter FOB Santos CIF"))
-        self.assertFalse(is_domestic_scope_query("bulk sugar exporter metric ton quotation"))
+        for query in (
+            "فروش شکر وارداتی موجودی انبار تهران",
+            "کارخانه ایرانی شکر صادراتی کیفیت بالا",
+            "Brazil sugar exporter FOB Santos CIF",
+            "bulk sugar exporter metric ton quotation",
+            "فروش برنج پاکستانی عمده ایران"
+        ):
+            self.assertTrue(is_domestic_scope_query(query), query)
+        self.assertFalse(is_domestic_scope_query("   "))
 
-    def test_daily_rotation_never_selects_out_of_scope_queries(self):
+    def test_daily_rotation_does_not_drop_import_export_queries(self):
         selected = select_daily_queries([
             "فروش شکر عمده ایران قیمت تناژ",
             "Brazil sugar exporter FOB Santos",
             "Iran rice wholesale warehouse price",
             "global wheat exporter CIF quotation"
         ], day=date(2026, 12, 25), daily_limit=50)
-        self.assertEqual(len(selected), 2)
-        self.assertTrue(all("exporter" not in q.lower() and "santos" not in q.lower() for q in selected))
+        self.assertEqual(len(selected), 4)
 
     def test_only_verified_working_providers_are_active(self):
         self.assertEqual(set(ACTIVE_ENGINES), {"bing", "google_news", "duckduckgo"})
@@ -563,6 +567,9 @@ class FactoryRFQSignalTests(unittest.TestCase):
         self.assertTrue(signals["price_missing"])
         self.assertTrue(signals["price_on_contact_claim"])
         self.assertTrue(signals["factory_or_direct_claim"])
+        self.assertIn("manufacturer", signals["supplier_roles"])
+        self.assertTrue(signals["iran_local_presence"])
+        self.assertTrue(signals["factory_lead_without_public_price"])
 
     def test_capacity_email_and_rfq_link_are_extracted_as_evidence(self):
         from bs4 import BeautifulSoup
