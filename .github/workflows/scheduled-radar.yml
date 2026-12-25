@@ -48,6 +48,11 @@ jobs:
           restore-keys: |
             food-radar-db-
 
+      - name: Install OCR engine
+        if: steps.local_time.outputs.run != 'false'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-fas tesseract-ocr-por tesseract-ocr-ara
       - name: Install dependencies
         if: steps.local_time.outputs.run != 'false'
         run: |
