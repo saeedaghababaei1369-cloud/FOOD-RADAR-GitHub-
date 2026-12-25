@@ -185,13 +185,29 @@ class DatabaseTests(unittest.TestCase):
             "فروش شکر وارداتی عمده تماس 02188776655",
             "https://supplier.example.ir/sugar"
         )
-        self.assertIn("iranian_domain", evidence)
+        self.assertIn("iranian_business_domain", evidence)
         status, reason = classify_result(
             "فروش شکر وارداتی عمده", "پخش مستقیم موجودی انبار",
             "https://supplier.example.ir/sugar", 18
         )
         self.assertEqual(status, "high_potential")
         self.assertIn("iran_locality_evidence", reason)
+
+    def test_city_mention_and_marketplace_domain_do_not_prove_seller_location(self):
+        from scripts.search_engine_v2 import iran_locality_evidence
+        evidence = iran_locality_evidence(
+            "خبر فروش شکر در تهران و اصفهان، ارسال به سراسر ایران",
+            "https://divar.ir/v/sugar"
+        )
+        self.assertEqual(evidence, [])
+
+    def test_explicit_business_location_context_is_locality_evidence(self):
+        from scripts.search_engine_v2 import iran_locality_evidence
+        evidence = iran_locality_evidence(
+            "شرکت مستقر در تهران، دفتر مرکزی و واحد فروش",
+            "https://supplier.example.com/contact"
+        )
+        self.assertIn("iran_business_location_context", evidence)
 
     def test_multilingual_icumsa_and_trade_scoring(self):
         score, reason, domain = score_result(
