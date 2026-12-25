@@ -866,6 +866,15 @@ class FactoryRFQSignalTests(unittest.TestCase):
         self.assertFalse(signals["factory_lead_without_public_price"])
         self.assertFalse(signals["commercial_offer_without_public_price"])
 
+    def test_foreign_phone_prefix_is_not_iran_locality_evidence(self):
+        signals = extract_commercial_signals(
+            "Sugar bulk exporter, call +971 50 123 4567",
+            normalized_prices=[],
+            page_url="https://supplier.example.com/sugar"
+        )
+        self.assertFalse(signals["iran_local_presence"])
+        self.assertNotIn("iranian_phone_number", signals["iran_local_presence_evidence"])
+
     def test_sugar_category_supports_turkish_and_russian_terms(self):
         self.assertEqual(detect_product_category("şeker fabrikası ihracat"), "sugar")
         self.assertEqual(detect_product_category("сахарный завод экспорт"), "sugar")
