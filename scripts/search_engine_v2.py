@@ -200,8 +200,12 @@ def iran_locality_evidence(text, url=""):
     evidence = []
     platform_hosts = (
         "divar.ir", "sheypoor.com", "torob.com", "basalam.com",
-        "buskool.com", "parscenter.com", "t.me", "telegram.me",
-        "instagram.com", "facebook.com", "linkedin.com",
+        "buskool.com", "parscenter.com", "divar.ir", "sheypoor.com",
+        "torob.com", "basalam.com", "t.me", "telegram.me",
+        "instagram.com", "facebook.com", "linkedin.com", "whatsapp.com",
+        "wa.me", "tiktok.com", "x.com", "twitter.com", "youtube.com",
+        "youtu.be", "rubika.ir", "eitaa.com", "bale.ai", "ble.ir",
+        "splus.ir", "gap.im", "igap.net", "soroushplus.com",
         "ilna.ir", "irna.ir", "isna.ir", "tasnimnews.com", "tasnimnews.ir",
         "mehrnews.com", "tejaratnews.com", "khabaronline.ir", "yjc.ir",
         "hamshahrionline.ir", "ensani.ir", "sid.ir", "noormags.ir"
