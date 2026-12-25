@@ -84,6 +84,27 @@ class DatabaseTests(unittest.TestCase):
         self.assertFalse(page_extractor.is_valid_seller_identity("https://supplier.example", "نامشخص"))
         self.assertTrue(page_extractor.is_valid_seller_identity("https://supplier.example", "شرکت نمونه"))
 
+    def test_hospital_and_clinic_names_are_not_verified_as_sugar_sellers(self):
+        for name in (
+            "بیمارستان نمونه",
+            "درمانگاه مرکزی",
+            "کلینیک تخصصی",
+            "City General Hospital",
+            "Central Medical Center",
+        ):
+            with self.subTest(name=name):
+                self.assertFalse(
+                    page_extractor.is_valid_seller_identity(
+                        "https://example.org", name
+                    )
+                )
+        # Do not reject ordinary commercial entities merely for being unfamiliar.
+        self.assertTrue(
+            page_extractor.is_valid_seller_identity(
+                "https://example.org", "شرکت پخش نمونه"
+            )
+        )
+
     def test_platform_brand_matching_handles_zero_width_joiners(self):
         self.assertTrue(
             page_extractor.is_platform_brand_seller(
