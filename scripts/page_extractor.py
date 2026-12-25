@@ -699,7 +699,7 @@ def extract_linked_contact_pages(soup, page_url, session, max_pages=3):
                 combined_soup.append(form)
             for tag in linked_soup(["script", "style", "noscript", "svg"]):
                 tag.decompose()
-            linked_text = re.sub(r"\\s+", " ", linked_soup.get_text(" ", strip=True))
+            linked_text = re.sub(r"\s+", " ", linked_soup.get_text(" ", strip=True))
             pages.append({
                 "url": final_url, "title": linked_title,
                 "status": "read", "text": linked_text[:12000]
