@@ -29,6 +29,11 @@ UNIT_PATTERNS = [
 
 PRODUCT_CONTAINER = r"(?:کیسه|گونی|بسته|کارتن|گالن|سطل|bag|bags|sack|pack|carton|drum)"
 PRODUCT_WEIGHT = r"(\d{1,4})\s*(?:کیلو(?:گرم)?|kg)"
+EXCLUDED_PRODUCT_CONTEXTS = (
+    "شکر رژیمی", "قند رژیمی", "بدون شکر", "بدون قند",
+    "شیرین کننده", "شیرین‌کننده", "استویا", "sugar-free",
+    "sugar free", "stevia", "sweetener"
+)
 
 
 
@@ -87,6 +92,8 @@ def normalize_price_evidence(raw_text, product_terms=None):
             context_end = min(len(text), end + 55)
             context = text[context_start:context_end]
             evidence = text[max(0, start - 55):min(len(text), end + 55)].strip()
+            if any(term.casefold() in context.casefold() for term in EXCLUDED_PRODUCT_CONTEXTS):
+                continue
             if product_terms:
                 folded = context.casefold()
                 matched_product = False
