@@ -143,7 +143,7 @@ def normalize_price_evidence(raw_text, product_terms=None):
         packaging = None
         pack_pattern = (
             rf"(?:{PRODUCT_CONTAINER}\s*{PRODUCT_WEIGHT}|"
-            rf"{PRODUCT_WEIGHT}\s*{PRODUCT_CONTAINER}|{PRODUCT_WEIGHT})"
+            rf"{PRODUCT_WEIGHT}\s*{PRODUCT_CONTAINER})"
         )
         pack_matches = list(re.finditer(pack_pattern, unit_context, re.I))
         pack = min(
