@@ -851,6 +851,13 @@ def extract_page(url, session):
 
 
 def main():
+    try:
+        from scripts.product_config import load_active_products
+    except ModuleNotFoundError:
+        from product_config import load_active_products
+    if not load_active_products():
+        print("استخراج صفحات متوقف است: هنوز هیچ کالایی توسط کاربر فعال نشده؛ هیچ درخواست شبکه‌ای ارسال نشد.")
+        return
     DB.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(str(DB), timeout=30)
     con.execute("PRAGMA busy_timeout=30000")
