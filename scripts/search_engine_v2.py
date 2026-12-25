@@ -560,6 +560,19 @@ def parse_feed(response):
     return entries
 
 
+def provider_challenge_reason(body):
+    text = (body or "").lower()
+    markers = (
+        "unfortunately, bots use",
+        "complete the following challenge",
+        "anubis could not load its javascript",
+        "verifying your request",
+        "select all squares containing",
+        "verify you are human",
+    )
+    return next((marker for marker in markers if marker in text), "")
+
+
 def bing_html(response):
     from bs4 import BeautifulSoup
     from urllib.parse import parse_qs, unquote, urljoin
@@ -714,6 +727,9 @@ def duckduckgo(query):
         data={"q": query}, headers=HEADERS, timeout=TIMEOUT
     )
     response.raise_for_status()
+    challenge = provider_challenge_reason(response.text)
+    if challenge:
+        raise RuntimeError(f"provider_challenge:duckduckgo:{challenge}")
     soup = BeautifulSoup(response.text, "html.parser")
     output = []
     for anchor in soup.select("a.result__a"):
@@ -760,6 +776,9 @@ def mojeek(query):
 
 def _external_anchor_results(response, blocked_domains, selectors=()):
     from bs4 import BeautifulSoup
+    challenge = provider_challenge_reason(response.text)
+    if challenge:
+        raise RuntimeError(f"provider_challenge:html_provider:{challenge}")
     soup = BeautifulSoup(response.text, "html.parser")
     output, seen = [], set()
     anchors = []
@@ -910,6 +929,8 @@ def run(queries):
                     status_code = getattr(getattr(exc, "response", None), "status_code", None)
                     if status_code in (403, 429):
                         disabled[name] = f"HTTP {status_code}"
+                    elif "provider_challenge:" in error:
+                        disabled[name] = "anti_bot_challenge"
             elapsed = time.time() - started
             record_run(query, name, received, new, error, elapsed, empty_results)
             print(
