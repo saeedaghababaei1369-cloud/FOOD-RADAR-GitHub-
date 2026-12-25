@@ -27,7 +27,7 @@ TRACKING_KEYS = {
 try:
     from scripts.market_taxonomy import PRODUCT_CATEGORIES, PRODUCT_CHANNELS, COMPETITIVE_DISTRIBUTION_SIGNALS
 except ModuleNotFoundError:  # direct execution: python scripts/search_engine_v2.py
-    from market_taxonomy import PRODUCT_CATEGORIES, COMPETITIVE_DISTRIBUTION_SIGNALS
+    from market_taxonomy import PRODUCT_CATEGORIES, PRODUCT_CHANNELS, COMPETITIVE_DISTRIBUTION_SIGNALS
 
 PRODUCT_TERMS = list(dict.fromkeys(
     term for terms in PRODUCT_CATEGORIES.values() for term in terms
