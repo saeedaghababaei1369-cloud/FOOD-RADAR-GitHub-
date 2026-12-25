@@ -1,12 +1,15 @@
 """Conservative extraction of explicit public food-price evidence.
 
-No currency conversion or unit conversion is performed unless the source states
-both currency and unit. Raw evidence is always retained.
+Persian compound thousands (for example, ۶۷ هزار و ۶۹۰ تومان) are parsed
+as a single amount. Suspicious low toman/kg values are retained as evidence
+but explicitly withheld from trusted price history.
 """
 import re
 
 DIGIT_MAP = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 NUMBER = r"(?:\d{1,3}(?:[,٬. ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
+# A Persian "thousand" expression is one amount, not two unrelated numbers.
+AMOUNT = rf"(?:{NUMBER})(?:\s*هزار(?:\s*و\s*{NUMBER})?)?"
 CURRENCY = {
     "$": "USD", "US$": "USD", "USD": "USD",
     "€": "EUR", "EUR": "EUR", "£": "GBP", "GBP": "GBP",
@@ -25,10 +28,9 @@ UNIT_PATTERNS = [
 ]
 
 
-def _amount(raw):
+def _plain_number(raw):
     value = raw.replace(" ", "").replace("٬", "")
     if "," in value and "." in value:
-        # The rightmost punctuation is the decimal separator.
         if value.rfind(",") > value.rfind("."):
             value = value.replace(".", "").replace(",", ".")
         else:
@@ -45,6 +47,19 @@ def _amount(raw):
     except ValueError:
         return None
 
+
+def _amount(raw):
+    """Parse ordinary numbers and Persian 'N thousand [and M]' amounts."""
+    compound = re.fullmatch(r"\s*(.+?)\s*هزار(?:\s*و\s*(.+?))?\s*", raw)
+    if compound:
+        major = _plain_number(compound.group(1))
+        minor = _plain_number(compound.group(2)) if compound.group(2) else 0
+        if major is None or minor is None:
+            return None
+        return major * 1000 + minor
+    return _plain_number(raw)
+
+
 def normalize_price_evidence(raw_text):
     """Return explicit price observations; preserve source wording and uncertainty."""
     text = (raw_text or "").translate(DIGIT_MAP)
@@ -52,8 +67,8 @@ def normalize_price_evidence(raw_text):
     currency_tokens = sorted(CURRENCY, key=len, reverse=True)
     currency_re = "|".join(re.escape(x) for x in currency_tokens)
     patterns = [
-        re.compile(rf"(?P<currency>{currency_re})\s*(?P<amount>{NUMBER})", re.I),
-        re.compile(rf"(?P<amount>{NUMBER})\s*(?P<currency>{currency_re})", re.I),
+        re.compile(rf"(?P<currency>{currency_re})\s*(?P<amount>{AMOUNT})", re.I),
+        re.compile(rf"(?P<amount>{AMOUNT})\s*(?P<currency>{currency_re})", re.I),
     ]
     for pattern in patterns:
         for match in pattern.finditer(text):
@@ -81,6 +96,9 @@ def normalize_price_evidence(raw_text):
             )
             if pack:
                 packaging = f"{pack.group(1) or pack.group(3)}kg"
+            review_reasons = []
+            if currency == "IRR_TOMAN" and unit == "kg" and amount <= 1000:
+                review_reasons.append("implausibly_low_toman_per_kg")
             confidence = 0.92 if unit else 0.72
             item = {
                 "amount": amount,
@@ -89,6 +107,8 @@ def normalize_price_evidence(raw_text):
                 "packaging": packaging,
                 "raw_evidence": evidence,
                 "confidence": confidence,
+                "review_required": bool(review_reasons),
+                "review_reasons": review_reasons,
             }
             if item not in results:
                 results.append(item)
