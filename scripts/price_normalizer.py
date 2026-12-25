@@ -123,11 +123,15 @@ def normalize_price_evidence(raw_text, product_terms=None):
         unit_candidates = []
         for unit_pattern, unit_name in UNIT_PATTERNS:
             for unit_match in re.finditer(unit_pattern, unit_context, re.I):
-                unit_candidates.append((
-                    min(abs(unit_match.start() - len(unit_context)),
-                        abs(len(unit_context) - unit_match.end())),
-                    unit_name
-                ))
+                absolute_start = unit_start + unit_match.start()
+                absolute_end = unit_start + unit_match.end()
+                if absolute_end <= start:
+                    distance = start - absolute_end
+                elif absolute_start >= end:
+                    distance = absolute_start - end
+                else:
+                    distance = 0
+                unit_candidates.append((distance, unit_name))
         unit = min(unit_candidates, default=(None, None), key=lambda item: item[0])[1]
 
         packaging = None
@@ -135,7 +139,15 @@ def normalize_price_evidence(raw_text, product_terms=None):
             rf"(?:{PRODUCT_CONTAINER}\\s*{PRODUCT_WEIGHT}|"
             rf"{PRODUCT_WEIGHT}\\s*{PRODUCT_CONTAINER}|{PRODUCT_WEIGHT})"
         )
-        pack = re.search(pack_pattern, unit_context, re.I)
+        pack_matches = list(re.finditer(pack_pattern, unit_context, re.I))
+        pack = min(
+            pack_matches,
+            key=lambda item: (
+                0 if unit_start + item.start() <= end and unit_start + item.end() >= start
+                else min(abs(unit_start + item.start() - end), abs(start - (unit_start + item.end())))
+            ),
+            default=None
+        )
         if pack:
             weight = next((group for group in pack.groups() if group and group.isdigit()), None)
             if weight:
