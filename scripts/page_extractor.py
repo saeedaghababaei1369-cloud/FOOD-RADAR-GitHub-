@@ -946,6 +946,9 @@ PLATFORM_BRAND_NAMES = {
     "parscenter.com": ("پارس سنتر", "پارس‌سنتر", "parscenter"),
     "jooyeshgar.com": ("جویشگر", "jooyeshgar"),
     "panikad.com": ("پانیکاد", "panikad"),
+    "digikala.com": ("دیجی کالا", "دیجی‌کالا", "digikala"),
+    "parsiano.ir": ("پارسیانو", "parsiano"),
+    "shahr24.com": ("شهر۲۴", "شهر24", "shahr24"),
     "eforosh.com": ("ایفروش", "eforosh"),
 }
 
@@ -979,7 +982,8 @@ def source_type_for_url(url):
     marketplaces = (
         "buskool.com", "divar.ir", "sheypoor.com", "torob.com",
         "basalam.com", "parscenter.com", "jooyeshgar.com",
-        "panikad.com", "eforosh.com", "iran-tejarat.com"
+        "panikad.com", "eforosh.com", "iran-tejarat.com",
+        "digikala.com", "parsiano.ir", "shahr24.com"
     )
     price_aggregators = ("alanchand.com",)
     news = (
@@ -1241,6 +1245,16 @@ def seller_name_from_title(title):
     )
     if match:
         return match.group(1).strip(" -|،,؛")
+    parts = re.split(r"[|–—-]", value)
+    if len(parts) > 1:
+        suffix = parts[-1].strip(" -|،,؛")
+        generic = (
+            "قیمت", "شکر", "قند", "خرید", "فروش", "عمده", "بازار",
+            "محصول", "تولید", "وارد", "پخش", "سفارش", "آنلاین",
+            "فروشگاه", "خدمات", "کالا", "مواد غذایی"
+        )
+        if 2 <= len(suffix) <= 35 and not any(term in suffix for term in generic):
+            return suffix
     return ""
 
 
