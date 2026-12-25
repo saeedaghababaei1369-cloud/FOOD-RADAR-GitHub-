@@ -448,5 +448,13 @@ class DatabaseTests(unittest.TestCase):
         self.assertIn("warehouse-sugar-sacks", candidates[0]["url"])
 
 
+    def test_normalizes_price_with_kg_before_amount(self):
+        from scripts.price_normalizer import normalize_price_evidence
+        items = normalize_price_evidence("شکر کیلو ۱۰۰۰ تومان")
+        self.assertTrue(items)
+        self.assertEqual(items[0]["currency"], "IRR_TOMAN")
+        self.assertEqual(items[0]["unit"], "kg")
+
+
 if __name__ == "__main__":
     unittest.main()
