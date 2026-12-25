@@ -102,6 +102,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
     host = (urlparse(page_url).hostname or "").lower() if page_url else ""
     source_kind = source_type_for_url(page_url) if page_url else "unknown"
     publisher_source = source_kind in ("news_publisher", "research_publisher")
+    source_is_not_supplier = publisher_source or source_kind == "price_aggregator"
     if host.endswith(".ir") and source_kind == "business_website":
         local_evidence.append("iranian_business_domain")
     iran_phone_pattern = (
@@ -121,7 +122,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
     ):
         local_evidence.append("iran_business_location_text")
     # Publisher locations describe the publisher/article, not the underlying seller.
-    if publisher_source:
+    if source_is_not_supplier:
         local_evidence = []
     iran_local_presence = bool(local_evidence)
     role_terms = {
@@ -137,12 +138,13 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         if any(term in clean for term in terms)
     ]
     # A publisher's own newsroom, research portal, or site metadata is not the seller.
-    if publisher_source:
+    if source_is_not_supplier:
         supplier_roles = []
         manufacturer_claim = False
     signals = {
         "source_role": source_kind,
         "publisher_is_not_supplier": publisher_source,
+        "source_is_not_supplier": source_is_not_supplier,
         "manufacturer_or_factory_claim": manufacturer_claim,
         "supplier_roles": supplier_roles,
         "role_evidence_is_claim_only": True,
@@ -183,7 +185,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         signals["iran_local_presence"] and primary_roles.intersection(supplier_roles)
     )
     signals["commercial_offer_without_public_price"] = bool(
-        not publisher_source and signals["price_missing"] and (
+        not source_is_not_supplier and signals["price_missing"] and (
             signals["bulk_or_tonnage_claim"]
             or signals["factory_or_direct_claim"]
             or signals["price_on_contact_claim"]
@@ -197,7 +199,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         else "not_established_from_this_page"
     )
     signals["factory_lead_without_public_price"] = bool(
-        not publisher_source and signals["price_missing"] and signals["manufacturer_or_factory_claim"]
+        not source_is_not_supplier and signals["price_missing"] and signals["manufacturer_or_factory_claim"]
     )
     signals["factory_lead_location_needs_verification"] = bool(
         signals["manufacturer_or_factory_claim"] and not signals["iran_local_presence"]
@@ -207,7 +209,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         signals["contact_emails"] or signals["contact_phones"]
     )
     signals["quote_required"] = bool(
-        not publisher_source and signals["iran_local_presence"] and signals["price_missing"] and (
+        not source_is_not_supplier and signals["iran_local_presence"] and signals["price_missing"] and (
             signals["manufacturer_or_factory_claim"] or signals["price_on_contact_claim"]
             or any(role in supplier_roles for role in ("importer", "distributor", "wholesaler"))
         )
@@ -1002,7 +1004,7 @@ def extract_page(url, session, product_terms=None):
             seller = structured["sellers"][0] if structured["sellers"] else (
                 site_name if source_kind == "business_website" else ""
             )
-            if source_kind in ("news_publisher", "research_publisher"):
+            if source_kind in ("news_publisher", "research_publisher", "price_aggregator"):
                 seller = ""
             for tag in soup(["script", "style", "noscript", "svg"]):
                 tag.decompose()
@@ -1010,7 +1012,7 @@ def extract_page(url, session, product_terms=None):
             # Publisher and research pages are evidence sources, not supplier websites.
             # Do not spend crawler/OCR requests on their generic images or contact pages.
             visual_evidence = (
-                [] if source_kind in ("news_publisher", "research_publisher")
+                [] if source_kind in ("news_publisher", "research_publisher", "price_aggregator")
                 else extract_image_evidence(soup, final_url, session)
             )
             if source_kind == "business_website":
