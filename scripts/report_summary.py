@@ -173,10 +173,21 @@ def main():
                 price_history_total = count
     latest_price_observations = []
     latest_price_evidence = []
+    price_history_quality_counts = {}
     if price_history_total:
+        history_columns = {row[1] for row in con.execute("PRAGMA table_info(price_history)")}
+        if "quality_status" in history_columns:
+            price_history_quality_counts = {
+                row["quality_status"] or "unreviewed": row["count"]
+                for row in con.execute("""
+                    SELECT quality_status,COUNT(*) AS count
+                    FROM price_history GROUP BY quality_status
+                """)
+            }
         latest_price_observations = [
             dict(row) for row in con.execute("""
-                SELECT product,seller,price,currency,unit,source_url,observed_at
+                SELECT product,seller,price,currency,unit,source_url,observed_at,
+                       quality_status,quality_reason
                 FROM price_history ORDER BY observed_at DESC LIMIT 30
             """)
         ]
@@ -248,6 +259,7 @@ def main():
         "price_evidence_trusted_total": price_evidence_trusted_total,
         "price_evidence_review_required_total": price_evidence_review_required_total,
         "price_history_total": price_history_total,
+        "price_history_quality_counts": price_history_quality_counts,
         "latest_price_observations": latest_price_observations,
         "latest_price_evidence": latest_price_evidence,
         "actionable_candidates": len(top),
