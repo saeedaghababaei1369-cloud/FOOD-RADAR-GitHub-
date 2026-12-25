@@ -613,6 +613,8 @@ def quarantine_legacy_price_evidence(con):
                 reasons.append("sugar_substitute_not_commodity_sugar")
 
         unit = row[4] or ""
+        if not unit:
+            reasons.append("legacy_missing_explicit_unit")
         if unit == "kg":
             bag = re.search(r"(?:کیسه|گونی)\s*(50|25)\s*کیلویی|\b(50|25)\s*kg\s*(?:bag|bags|sack)\b", raw, re.I)
             explicit_per_kg = re.search(
