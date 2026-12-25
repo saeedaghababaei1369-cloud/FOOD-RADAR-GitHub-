@@ -44,17 +44,23 @@ class DatabaseTests(unittest.TestCase):
             con = sqlite3.connect(db_path)
             ensure_schema(con)
             url = "https://t.me/s/public_sugar_channel"
-            store_fetch(con, url, "http_200", {
-                "url": url,
-                "domain": "t.me",
-                "title": "فروش شکر عمده",
-                "seller": "شرکت پخش نمونه"
-            })
+            with patch.dict("os.environ", {"GITHUB_RUN_ID": "run-123", "GITHUB_RUN_ATTEMPT": "2"}):
+                store_fetch(con, url, "http_200", {
+                    "url": url,
+                    "domain": "t.me",
+                    "title": "فروش شکر عمده",
+                    "seller": "شرکت پخش نمونه"
+                })
             row = con.execute(
                 "SELECT source_type,source_name,status FROM sources WHERE url=?",
                 (url,)
             ).fetchone()
             self.assertEqual(row, ("social_platform", "t.me", "http_200"))
+            run_identity = con.execute(
+                "SELECT run_id,run_attempt FROM page_fetches WHERE url=?",
+                (url,)
+            ).fetchone()
+            self.assertEqual(run_identity, ("run-123", "2"))
             con.close()
         self.assertEqual(
             source_type_for_url("https://buskool.com/sugar"),
