@@ -97,8 +97,12 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
     host = (urlparse(page_url).hostname or "").lower() if page_url else ""
     if host.endswith(".ir"):
         local_evidence.append("iranian_country_domain")
-    if re.search(r"(?:\+?98|0098)[\s()\-]*9?\d", clean) or any(
-        re.search(r"(?:\+?98|0098)", phone) for phone in phones_from_links
+    iran_phone_pattern = (
+        r"(?<!\d)(?:(?:\+98|0098)[\s().-]*9\d{9}|09\d{9}|"
+        r"(?:\+98|0098)[\s().-]*\d{2,3}[\s().-]*\d{7,8})(?!\d)"
+    )
+    if re.search(iran_phone_pattern, clean) or any(
+        re.search(iran_phone_pattern, phone) for phone in phones_from_links
     ):
         local_evidence.append("iranian_phone_number")
     if re.search(r"(?:آدرس|نشانی|دفتر مرکزی|کارخانه در|واقع در).{0,60}(?:ایران|تهران|اصفهان|تبریز|مشهد|شیراز|کرج|اهواز|اراک|قم|یزد|قزوین|بندرعباس|رشت)", clean):
