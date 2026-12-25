@@ -346,6 +346,10 @@ def robots_allowed(url, session):
     if cache is None:
         cache = {}
         session._food_radar_robots_cache = cache
+    status_cache = getattr(session, "_food_radar_robots_status", None)
+    if status_cache is None:
+        status_cache = {}
+        session._food_radar_robots_status = status_cache
     cached = cache.get(origin)
     if cached is False:
         return False
@@ -360,18 +364,27 @@ def robots_allowed(url, session):
         response = safe_get(robots_url, session)
         if response.status_code in (401, 403):
             cache[origin] = False
+            status_cache[origin] = f"robots_disallowed_http_{response.status_code}"
             return False
         if response.status_code == 404:
             cache[origin] = True
+            status_cache[origin] = "robots_missing_allowed"
             return True
         response.raise_for_status()
         parser = RobotFileParser()
         parser.set_url(robots_url)
         parser.parse(response.text.splitlines())
         cache[origin] = parser
-        return parser.can_fetch(USER_AGENT, url)
-    except (requests.RequestException, ValueError):
+        allowed = parser.can_fetch(USER_AGENT, url)
+        status_cache[origin] = "robots_allowed" if allowed else "robots_disallowed_by_policy"
+        return allowed
+    except (requests.RequestException, ValueError) as exc:
         cache[origin] = False
+        status_cache[origin] = (
+            "robots_temporarily_unavailable"
+            if isinstance(exc, requests.RequestException)
+            else "robots_parse_error"
+        )
         return False
     finally:
         if response is not None:
@@ -910,7 +923,12 @@ def extract_page(url, session, product_terms=None):
     if not public_http_url(url):
         return None, "blocked_non_public_or_invalid_url"
     if not robots_allowed(url, session):
-        return None, "robots_disallowed_or_unavailable"
+        parsed = urlparse(url)
+        origin = (parsed.scheme.lower(), parsed.netloc.lower())
+        status = getattr(session, "_food_radar_robots_status", {}).get(
+            origin, "robots_disallowed_by_policy"
+        )
+        return None, status
 
     response = safe_get(url, session)
     try:
@@ -1082,7 +1100,12 @@ def main():
           AND (p.url IS NULL
            OR (p.status NOT LIKE 'robots_%'
                AND p.fetched_at < datetime('now','-7 days'))
+           OR (p.status='robots_temporarily_unavailable'
+               AND p.fetched_at < datetime('now','-1 day'))
+           OR (p.status='robots_parse_error'
+               AND p.fetched_at < datetime('now','-3 days'))
            OR (p.status LIKE 'robots_%'
+               AND p.status NOT IN ('robots_temporarily_unavailable','robots_parse_error')
                AND p.fetched_at < datetime('now','-30 days')))
         ORDER BY CASE s.quality_status
                      WHEN 'high_potential' THEN 0
