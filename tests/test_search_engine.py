@@ -192,6 +192,31 @@ class DatabaseTests(unittest.TestCase):
         self.assertFalse(public_http_url("file:///etc/passwd"))
         self.assertFalse(public_http_url("http://192.168.1.1/"))
 
+    def test_contact_page_discovery_prioritizes_contact_sales_and_about_links(self):
+        soup = BeautifulSoup("""
+            <a href="/contact-us">Contact us</a>
+            <a href="/sales">واحد فروش</a>
+            <a href="/about">درباره شرکت</a>
+            <a href="https://other.example/contact">تماس با ما</a>
+            <a href="/products">محصولات</a>
+        """, "html.parser")
+        from scripts.page_extractor import discover_contact_pages
+        found = discover_contact_pages(soup, "https://factory.example.com/", max_pages=3)
+        self.assertEqual(len(found), 3)
+        self.assertTrue(all(url.startswith("https://factory.example.com/") for url in found))
+        self.assertNotIn("https://other.example/contact", found)
+        self.assertNotIn("https://factory.example.com/products", found)
+
+    def test_factory_claim_without_homepage_locality_is_retained_for_verification(self):
+        signals = extract_commercial_signals(
+            "شرکت تولیدکننده شکر و کارخانه تولید شکر سفید",
+            normalized_prices=[],
+            page_url="https://company.example.com/"
+        )
+        self.assertTrue(signals["factory_lead_without_public_price"])
+        self.assertTrue(signals["factory_lead_location_needs_verification"])
+        self.assertEqual(signals["locality_verification_status"], "not_established_from_this_page")
+
     def test_extracts_jsonld_product_seller_and_offer(self):
         soup = BeautifulSoup("""
         <script type="application/ld+json">
