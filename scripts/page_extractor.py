@@ -1036,9 +1036,26 @@ def store_fetch(con, url, status, result=None):
     result = result or {}
     result_prices = result.get("normalized_prices", [])
     result_signals = result.get("commercial_signals", {})
-    apply_price_evidence_quality_rules(result_prices, result_signals)
     final_url = result.get("url") or url
     final_domain = result.get("domain") or parsed.netloc
+    source_kind = source_type_for_url(final_url)
+    seller_name = result.get("seller", "")
+    if source_kind in ("news_publisher", "research_publisher", "price_aggregator"):
+        result_signals["source_is_not_supplier"] = True
+        result_signals["source_role"] = source_kind
+    if not is_valid_seller_identity(final_url, seller_name):
+        result_signals["seller_identity_verified"] = False
+    apply_price_evidence_quality_rules(result_prices, result_signals)
+    for item in result_prices:
+        reasons = list(item.get("review_reasons") or [])
+        if source_kind in ("news_publisher", "research_publisher", "price_aggregator"):
+            reasons.append("source_is_not_supplier")
+        if not is_valid_seller_identity(final_url, seller_name):
+            reasons.append("seller_identity_unverified")
+        item["review_reasons"] = list(dict.fromkeys(reasons))
+        item["review_required"] = bool(item["review_reasons"])
+        if item["review_required"]:
+            item["confidence"] = min(float(item.get("confidence") or 0.5), 0.45)
     con.execute("""
         INSERT INTO sources(url,source_type,source_name,last_checked,status)
         VALUES(?,?,?,CURRENT_TIMESTAMP,?)
