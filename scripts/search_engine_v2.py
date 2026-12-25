@@ -26,8 +26,10 @@ TRACKING_KEYS = {
 
 try:
     from scripts.market_taxonomy import PRODUCT_CATEGORIES, PRODUCT_CHANNELS, COMPETITIVE_DISTRIBUTION_SIGNALS
+    from scripts.product_config import load_active_products
 except ModuleNotFoundError:  # direct execution: python scripts/search_engine_v2.py
     from market_taxonomy import PRODUCT_CATEGORIES, PRODUCT_CHANNELS, COMPETITIVE_DISTRIBUTION_SIGNALS
+    from product_config import load_active_products
 
 PRODUCT_TERMS = list(dict.fromkeys(
     term for terms in PRODUCT_CATEGORIES.values() for term in terms
@@ -745,6 +747,17 @@ def record_run(query, engine, received, new, error, elapsed):
 
 
 def run(queries):
+    active_products = load_active_products()
+    if not active_products:
+        print("جست‌وجو متوقف است: هنوز هیچ کالایی توسط کاربر فعال نشده؛ هیچ درخواست شبکه‌ای ارسال نشد.")
+        return
+    queries = [
+        query for query in queries
+        if detect_product_category(query) in active_products
+    ]
+    if not queries:
+        print("جست‌وجو متوقف است: برای کالاهای فعال عبارت جست‌وجوی متناظر تعریف نشده؛ هیچ درخواست شبکه‌ای ارسال نشد.")
+        return
     connect().close()
     disabled = {}
     for query in queries:
@@ -781,6 +794,12 @@ def run(queries):
 
 
 if __name__ == "__main__":
+    active_products = load_active_products()
+    if not active_products:
+        print("FOOD RADAR در حالت آماده‌باش است؛ فهرست کالاهای فعال خالی است.")
+        print("هیچ موتور جست‌وجو یا منبع اینترنتی فراخوانی نشد.")
+        raise SystemExit(0)
+
     query_source = QUERY_FILE
     if not query_source.exists():
         query_source = BASE / "data" / "queries.example.txt"
@@ -793,7 +812,8 @@ if __name__ == "__main__":
         for line in query_source.read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     ]
-    queries = [q for q in raw_queries if is_domestic_scope_query(q)]
+    queries = [q for q in raw_queries if is_domestic_scope_query(q) and detect_product_category(q) in active_products]
+    print("کالاهای فعال:", ", ".join(sorted(active_products)))
     print("دامنه جغرافیایی با شواهد محل فروشنده/موجودی پس از بازیابی ارزیابی می‌شود؛ واژه‌های واردات/صادرات فیلتر حذف نیستند.")
     if not queries:
         raise SystemExit("فایل queries.txt خالی است؛ عبارتی برای جست‌وجو وجود ندارد.")
