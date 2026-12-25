@@ -148,3 +148,17 @@ PRODUCT_CATEGORIES = {
     "fresh_fruit": ["میوه تازه عمده", "میدان میوه", "fresh fruit wholesale"],
     "fresh_vegetables": ["fresh vegetables wholesale", "سبزی تازه عمده", "تره بار", "تره‌بار"],
 }
+
+# Observable claims suggesting a focused, high-volume distribution model.
+# These are discovery signals only; they do not prove invested capital or stock.
+COMPETITIVE_DISTRIBUTION_SIGNALS = [
+    "پخش تخصصی", "تخصصی یک قلم", "تک محصولی", "سبد محدود",
+    "خرید حجمی", "خرید تناژ", "تناژ بالا", "بار تریلی",
+    "قیمت رقابتی", "قیمت کف بازار", "زیر قیمت بازار",
+    "تخفیف حجمی", "گردش بالای کالا", "موجودی بالا",
+    "خرید مستقیم کارخانه", "قرارداد حجمی", "نمایندگی پخش انحصاری",
+    "high volume distributor", "volume purchasing", "bulk purchasing",
+    "focused distributor", "specialist distributor", "limited sku",
+    "competitive wholesale price", "volume discount", "truckload stock",
+    "direct factory purchasing", "high stock turnover",
+]
