@@ -96,10 +96,15 @@ def main():
             """)
         ]
     # Publisher and research pages are evidence sources, never supplier records.
-    extracted_suppliers = [
-        item for item in extracted_suppliers
-        if not json.loads(item.get("commercial_signals") or "{}").get("publisher_is_not_supplier", False)
-    ]
+    supplier_pages_only = []
+    for item in extracted_suppliers:
+        try:
+            item_signals = json.loads(item.get("commercial_signals") or "{}")
+        except (TypeError, json.JSONDecodeError):
+            item_signals = {}
+        if not item_signals.get("publisher_is_not_supplier", False):
+            supplier_pages_only.append(item)
+    extracted_suppliers = supplier_pages_only
     factory_quote_candidates = []
     for item in extracted_suppliers:
         try:
