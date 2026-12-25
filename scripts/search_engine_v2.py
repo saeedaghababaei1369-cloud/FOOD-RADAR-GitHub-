@@ -711,7 +711,7 @@ if __name__ == "__main__":
     print(
         f"FOOD RADAR | queries_total={len(queries)} | "
         f"queries_today={len(selected_queries)} | "
-        f"max_provider_requests={len(selected_queries) * len(ACTIVE_ENGINES)}"
+        f"max_provider_calls={len(selected_queries) * len(ACTIVE_ENGINES)}"
     )
     print("Database:", DB)
     run(selected_queries)
