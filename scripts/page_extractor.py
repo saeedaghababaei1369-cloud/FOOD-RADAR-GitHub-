@@ -35,23 +35,63 @@ IMAGE_HINTS = (
 IMAGE_SKIP_HINTS = ("avatar", "icon", "favicon", "tracking", "pixel", "spacer")
 
 
-def extract_commercial_signals(text, normalized_prices=None):
-    """Extract seller/listing behavior signals without treating claims as facts."""
+def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url=None):
+    """Extract factory/RFQ leads even when public prices are intentionally absent."""
     clean = digits(text or "").lower()
     prices = normalized_prices or []
+    manufacturer_claim = any(term in clean for term in (
+        "تولیدکننده", "تولید کننده", "کارخانه تولید", "کارخانه قند",
+        "کارخانه شکر", "تولید مستقیم", "تولید و بسته بندی",
+        "manufacturer", "manufacturer direct", "producer", "sugar mill",
+        "refinery", "processing plant", "manufacturing facility",
+        "fábrica", "fabricante", "usina", "raffinerie", "producent",
+        "üretici", "şeker fabrikası", "производитель", "завод"
+    ))
+    capacity_patterns = (
+        r"(?:ظرفیت(?:\s+تولید)?|تولید سالانه)\s*[:：-]?\s*([0-9][0-9,.\s]*)\s*(تن|کیلوگرم|کیلو|tonnes?|tons?|mt)\s*(?:در\s*سال|سالانه|/\s*year|per\s+year|annually)?",
+        r"(?:annual\s+capacity|production\s+capacity|capacity)\s*[:：-]?\s*([0-9][0-9,.\s]*)\s*(metric\s+tons?|tonnes?|tons?|mt|kg)\s*(?:/\s*year|per\s+year|annually)?"
+    )
+    capacity_claims = []
+    for pattern in capacity_patterns:
+        for match in re.finditer(pattern, clean, re.I):
+            capacity_claims.append({"value": re.sub(r"[, ]", "", match.group(1)),
+                                    "unit": match.group(2), "raw_evidence": match.group(0)})
+    emails = sorted(set(re.findall(
+        r"(?<![A-Z0-9._%+-])[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}(?![A-Z0-9.-])",
+        text or "", re.I
+    )))[:30]
+    rfq_links = []
+    if soup is not None and page_url:
+        for anchor in soup.find_all("a", href=True):
+            label = " ".join((anchor.get_text(" ", strip=True), anchor.get("title", ""),
+                              anchor.get("aria-label", ""))).strip()
+            href = urljoin(page_url, anchor["href"].strip())
+            hint = f"{label} {href}".lower()
+            if any(term in hint for term in (
+                "request a quote", "request quote", "get a quote", "rfq",
+                "quotation", "enquiry", "inquiry", "استعلام قیمت", "درخواست قیمت",
+                "تماس با ما", "contact", "sales"
+            )):
+                if urlparse(href).scheme in ("http", "https") and href not in rfq_links:
+                    rfq_links.append(href)
     signals = {
+        "manufacturer_or_factory_claim": manufacturer_claim,
+        "capacity_claims": capacity_claims[:20],
+        "contact_emails": emails,
+        "rfq_or_sales_links": rfq_links[:30],
         "bulk_or_tonnage_claim": any(term in clean for term in (
             "تناژ", "تناژ بالا", "تن در", "هر تن", "محموله", "بار عمده",
-            "metric ton", "tonnes", "tons", "bulk"
+            "metric ton", "tonnes", "tons", "bulk", "full truckload", "fcl"
         )),
-        "factory_or_direct_claim": any(term in clean for term in (
+        "factory_or_direct_claim": manufacturer_claim or any(term in clean for term in (
             "زیر قیمت کارخانه", "قیمت کارخانه", "درب کارخانه",
             "مستقیم کارخانه", "بدون واسطه", "factory direct", "mill direct"
         )),
         "price_on_contact_claim": any(term in clean for term in (
             "تماس بگیرید", "جهت استعلام", "استعلام قیمت", "قیمت توافقی",
             "قیمت روز", "قیمت لحظه ای", "تماس جهت قیمت", "call for price",
-            "price on request", "quotation on request"
+            "price on request", "quotation on request", "request a quote",
+            "request quotation", "contact sales", "get a quote", "rfq"
         )),
         "price_missing": not bool(prices),
         "price_placeholder_or_outlier_review": False,
@@ -618,7 +658,10 @@ def extract_page(url, session):
             "prices": prices,
             "commercial_terms": extract_commercial_terms(page_text),
             "visual_evidence": visual_evidence,
-            "commercial_signals": extract_commercial_signals(page_text, normalize_price_evidence(clean)),
+            "commercial_signals": extract_commercial_signals(
+                page_text, normalize_price_evidence(clean), soup if "soup" in locals() else None,
+                final_url
+            ),
             "normalized_prices": normalize_price_evidence(clean) + [
                 item for offer in structured["offers"]
                 for item in normalize_price_evidence(
