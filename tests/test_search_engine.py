@@ -292,6 +292,14 @@ class DatabaseTests(unittest.TestCase):
         )
         self.assertIn("iran_business_location_context", evidence)
 
+    def test_news_publisher_ir_domain_is_not_seller_locality(self):
+        from scripts.search_engine_v2 import iran_locality_evidence
+        evidence = iran_locality_evidence(
+            "خبر اقتصادی درباره عرضه شکر در تهران",
+            "https://www.ilna.ir/news/sugar"
+        )
+        self.assertNotIn("iranian_business_domain", evidence)
+
     def test_multilingual_icumsa_and_trade_scoring(self):
         score, reason, domain = score_result(
             "Brazilian ICUMSA 45 VHP sugar exporter",
