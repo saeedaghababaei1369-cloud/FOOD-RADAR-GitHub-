@@ -237,6 +237,8 @@ def score_result(title, snippet, url, expected_category=None):
     expected_terms = PRODUCT_CATEGORIES.get(expected_category, []) if expected_category else PRODUCT_TERMS
     title_products = [w for w in expected_terms if _term_present(title_text, w)]
     body_products = [w for w in expected_terms if _term_present(body_text, w)]
+    if expected_category and not (title_products or body_products):
+        return 0, f"query_product_mismatch_expected_{expected_category}", (urlparse(url).hostname or "").lower()
     title_trade = [w for w in TRADE_TERMS if _term_present(title_text, w)]
     body_trade = [w for w in TRADE_TERMS if _term_present(body_text, w)]
     logistics_hits = [w for w in LOGISTICS_TERMS if _term_present(all_text, w)]
