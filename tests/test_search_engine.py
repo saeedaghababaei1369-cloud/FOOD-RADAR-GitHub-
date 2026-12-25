@@ -345,6 +345,17 @@ class DatabaseTests(unittest.TestCase):
                       MARKET_CHANNELS["jam_and_preserves"]["operating_note"])
 
 
+    def test_focused_high_volume_distributor_claims_are_scored_as_signals(self):
+        score, reasons, _ = __import__(
+            "scripts.search_engine_v2", fromlist=["score_result"]
+        ).score_result(
+            "پخش تخصصی نوشابه با قیمت رقابتی",
+            "خرید حجمی و بار تریلی؛ موجودی بالا",
+            "https://supplier.example/wholesale"
+        )
+        self.assertIn("focused_high_volume_distribution_signal", reasons)
+        self.assertGreater(score, 0)
+
     def test_normalizes_explicit_prices_without_guessing_units(self):
         from scripts.price_normalizer import normalize_price_evidence
         parsed = normalize_price_evidence("Offer: USD 520 per metric ton; ۴۵۰۰۰ تومان هر کیلو; ۹۰۰۰۰۰ تومان کیسه ۵۰ کیلویی")
