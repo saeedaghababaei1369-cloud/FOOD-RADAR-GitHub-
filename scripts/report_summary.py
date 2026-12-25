@@ -141,7 +141,7 @@ def main():
             item_signals = json.loads(item.get("commercial_signals") or "{}")
         except (TypeError, json.JSONDecodeError):
             item_signals = {}
-        if not item_signals.get("publisher_is_not_supplier", False):
+        if not item_signals.get("publisher_is_not_supplier", False) and not item_signals.get("source_is_not_supplier", False):
             supplier_pages_only.append(item)
     extracted_suppliers = supplier_pages_only
     factory_quote_candidates = []
