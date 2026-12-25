@@ -143,6 +143,8 @@ def apply_price_evidence_quality_rules(prices, commercial_signals):
             reasons.append("seller_locality_not_verified")
         if commercial_signals.get("source_is_not_supplier"):
             reasons.append("source_is_not_supplier")
+        if not commercial_signals.get("seller_identity_verified"):
+            reasons.append("seller_identity_unverified")
         if is_global_price_reference(item.get("raw_evidence")):
             reasons.append("global_or_historical_market_reference")
         if is_stale_price_reference(item.get("raw_evidence")):
@@ -861,12 +863,14 @@ def quarantine_legacy_price_evidence(con):
         if source_kind in ("news_publisher", "research_publisher", "price_aggregator"):
             reasons.append("legacy_source_is_not_supplier")
         page_signal_row = con.execute(
-            "SELECT commercial_signals FROM page_fetches WHERE url=?",
+            "SELECT seller,commercial_signals FROM page_fetches WHERE url=?",
             (row[1],)
         ).fetchone()
         if page_signal_row:
+            if not page_signal_row[0] or is_platform_brand_seller(row[1], page_signal_row[0]):
+                reasons.append("legacy_seller_identity_unverified")
             try:
-                page_signals = json.loads(page_signal_row[0] or "{}")
+                page_signals = json.loads(page_signal_row[1] or "{}")
             except (TypeError, json.JSONDecodeError):
                 page_signals = {}
             if not page_signals.get("iran_local_presence"):
@@ -1074,6 +1078,8 @@ def store_fetch(con, url, status, result=None):
             product and item.get("unit") and not item.get("review_required")
             and currency == "IRR_TOMAN"
             and signals.get("iran_local_presence")
+            and signals.get("seller_identity_verified")
+            and seller
             and not signals.get("source_is_not_supplier")
             and not is_global_price_reference(raw_evidence)
         ):
@@ -1298,7 +1304,10 @@ def extract_page(url, session, product_terms=None):
                 (site_name or seller_name_from_title(title))
                 if source_kind == "business_website" else ""
             )
-            if source_kind in ("news_publisher", "research_publisher", "price_aggregator"):
+            if (
+                source_kind in ("news_publisher", "research_publisher", "price_aggregator")
+                or is_platform_brand_seller(final_url, seller)
+            ):
                 seller = ""
             for tag in soup(["script", "style", "noscript", "svg"]):
                 tag.decompose()
@@ -1357,12 +1366,17 @@ def extract_page(url, session, product_terms=None):
             soup if "soup" in locals() else None, final_url,
             product_terms=product_terms
         )
+        commercial_signals["seller_identity_verified"] = bool(seller)
+        commercial_signals["seller_identity_status"] = (
+            "identified" if seller else "not_established_from_checked_pages"
+        )
         apply_price_evidence_quality_rules(normalized_prices, commercial_signals)
         commercial_signals["price_missing"] = not any(
             item.get("currency") == "IRR_TOMAN"
             and item.get("unit")
             and not item.get("review_required")
             and commercial_signals.get("iran_local_presence")
+            and commercial_signals.get("seller_identity_verified")
             and not commercial_signals.get("source_is_not_supplier")
             and not is_global_price_reference(item.get("raw_evidence"))
             for item in normalized_prices
