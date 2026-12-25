@@ -79,6 +79,11 @@ class DatabaseTests(unittest.TestCase):
             "research_publisher"
         )
 
+    def test_placeholder_seller_names_are_not_verified_identities(self):
+        self.assertFalse(page_extractor.is_valid_seller_identity("https://supplier.example", "Unknown"))
+        self.assertFalse(page_extractor.is_valid_seller_identity("https://supplier.example", "نامشخص"))
+        self.assertTrue(page_extractor.is_valid_seller_identity("https://supplier.example", "شرکت نمونه"))
+
     def test_platform_brand_matching_handles_zero_width_joiners(self):
         self.assertTrue(
             page_extractor.is_platform_brand_seller(
