@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
 from scripts.database import initialize
@@ -457,6 +458,12 @@ class DatabaseTests(unittest.TestCase):
 
 
     def test_default_daily_query_limit_expanded_for_social_discovery(self):
+        query_file = Path(__file__).resolve().parents[1] / "data" / "queries.example.txt"
+        queries = [
+            line.strip()
+            for line in query_file.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
         selected = select_daily_queries(queries, day=date(2026, 12, 25))
         self.assertLessEqual(len(selected), 50)
         self.assertGreater(len(selected), 34)
