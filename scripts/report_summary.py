@@ -63,13 +63,15 @@ def main():
     """).fetchone():
         extracted_suppliers = [
             dict(row) for row in con.execute("""
-                SELECT url,domain,title,seller,products,structured_offers,normalized_prices,commercial_terms,status,fetched_at
+                SELECT url,domain,title,seller,products,structured_offers,normalized_prices,commercial_terms,visual_evidence,commercial_signals,status,fetched_at
                 FROM page_fetches
                 WHERE COALESCE(seller,'') <> ''
                    OR COALESCE(products,'') NOT IN ('','[]')
                    OR COALESCE(structured_offers,'') NOT IN ('','[]')
                    OR COALESCE(normalized_prices,'') NOT IN ('','[]')
                    OR COALESCE(commercial_terms,'') NOT IN ('','{}')
+                   OR COALESCE(visual_evidence,'') NOT IN ('','[]')
+                   OR COALESCE(commercial_signals,'') NOT IN ('','{}')
                 ORDER BY fetched_at DESC
                 LIMIT 30
             """)
