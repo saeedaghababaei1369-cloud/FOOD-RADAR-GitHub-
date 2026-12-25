@@ -581,7 +581,7 @@ def store_fetch(con, url, status, result=None):
     final_domain = result.get("domain") or parsed.netloc
     con.execute("""
         INSERT INTO sources(url,source_type,source_name,last_checked,status)
-        VALUES(?,?,?,?,?)
+        VALUES(?,?,?,CURRENT_TIMESTAMP,?)
         ON CONFLICT(url) DO UPDATE SET
             source_type=excluded.source_type,
             source_name=CASE
@@ -592,7 +592,7 @@ def store_fetch(con, url, status, result=None):
     """, (
         final_url, source_type_for_url(final_url),
         (urlparse(final_url).hostname or final_domain or "").lower(),
-        None, status
+        status
     ))
     con.execute("""
         INSERT OR REPLACE INTO page_fetches
