@@ -937,6 +937,7 @@ def run(queries):
                 SELECT DISTINCT query FROM search_runs
                 WHERE date(started_at)=? AND COALESCE(query,'') <> ''
             """, (today,))
+            if detect_product_category(row[0]) in active_products
         }
     finally:
         con.close()
