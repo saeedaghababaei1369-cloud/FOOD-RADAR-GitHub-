@@ -330,6 +330,36 @@ class DatabaseTests(unittest.TestCase):
         self.assertIn("FOB Santos", text)
         self.assertIn("USD 520", text)
 
+    def test_logistics_clue_surfaces_quiet_distribution_lead_as_review(self):
+        score, reason, _ = score_result(
+            "انبار شکر و تخلیه کامیون",
+            "مرکز پخش و بارگیری تناژ",
+            "https://example.ir/warehouse"
+        )
+        self.assertIn("distribution_logistics_clue", reason)
+        status, why = classify_result(
+            "انبار شکر و تخلیه کامیون",
+            "مرکز پخش و بارگیری تناژ",
+            "https://example.ir/warehouse",
+            score
+        )
+        self.assertEqual(status, "review")
+        self.assertEqual(why, "product_and_distribution_logistics_clue")
+
+    def test_logistics_alone_does_not_create_supplier_lead(self):
+        score, _reason, _domain = score_result(
+            "مرکز پخش و ناوگان کامیون",
+            "باسکول و تخلیه بار",
+            "https://example.ir/logistics"
+        )
+        status, _why = classify_result(
+            "مرکز پخش و ناوگان کامیون",
+            "باسکول و تخلیه بار",
+            "https://example.ir/logistics",
+            score
+        )
+        self.assertNotEqual(status, "high_potential")
+
     def test_google_news_aggregator_is_review_not_verified_supplier(self):
         status, reason = classify_result(
             "Brazilian sugar exporter bulk supplier offer",

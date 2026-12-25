@@ -96,6 +96,20 @@ TRADE_TERMS = [
     "atacado", "fornecedor", "exportação", "preço", "tonelada",
     "مورد", "جملة", "تصدير", "سعر الطن"
 ]
+# Logistics clues help discover quiet distribution nodes. They must never
+# establish seller identity or upgrade a lead to verified/high-potential alone.
+LOGISTICS_TERMS = [
+    "باربری", "بارانداز", "تخلیه بار", "بارگیری", "کامیون", "کامیوندار",
+    "ناوگان", "حمل بار", "حمل و نقل", "باسکول", "انبار پخش", "مرکز پخش",
+    "مرکز توزیع", "توزیع مویرگی", "بارنامه", "تناژ ورودی", "ورودی انبار",
+    "خروج بار", "تخلیه کامیون", "بار فله", "بار کیسه ای", "بارگیری فله",
+    "warehouse", "distribution center", "distribution centre", "truck unloading",
+    "truck fleet", "freight forwarder", "weighbridge", "loading bay",
+    "bulk terminal", "warehouse dispatch", "cargo handling", "palletized cargo",
+    "armazém", "distribuição", "caminhão", "descarga de caminhão",
+    "مستودع", "شاحنات", "تفريغ الشاحنات", "مركز توزيع"
+]
+
 NEGATIVE = [
     "basketball", "football", "carmax", "lexus", "gym",
     "domain reselling", "university", "soapbox", "gaming",
@@ -129,10 +143,13 @@ def score_result(title, snippet, url):
     body_products = [w for w in PRODUCT_TERMS if _term_present(body_text, w)]
     title_trade = [w for w in TRADE_TERMS if _term_present(title_text, w)]
     body_trade = [w for w in TRADE_TERMS if _term_present(body_text, w)]
+    logistics_hits = [w for w in LOGISTICS_TERMS if _term_present(all_text, w)]
     score += min(15, len(title_products) * 4)
     score += min(8, len(body_products) * 2)
     score += min(12, len(title_trade) * 3)
     score += min(8, len(body_trade) * 2)
+    # Distribution/logistics is a discovery clue, not proof of seller identity.
+    score += min(8, len(logistics_hits) * 2)
     if title_products:
         reasons.append("+title_product:" + ",".join(title_products[:5]))
     if body_products:
@@ -141,6 +158,8 @@ def score_result(title, snippet, url):
         reasons.append("+title_trade:" + ",".join(title_trade[:5]))
     if body_trade:
         reasons.append("+body_trade:" + ",".join(body_trade[:5]))
+    if logistics_hits:
+        reasons.append("+distribution_logistics_clue:" + ",".join(logistics_hits[:6]))
     negative_hits = [w for w in NEGATIVE if _term_present(all_text, w)]
     if negative_hits:
         score -= min(12, len(negative_hits) * 6)
@@ -160,12 +179,15 @@ def classify_result(title, snippet, url, score):
     text = f"{title or ''} {snippet or ''} {url or ''}".lower()
     products = [w for w in PRODUCT_TERMS if _term_present(text, w)]
     trade = [w for w in TRADE_TERMS if _term_present(text, w)]
+    logistics = [w for w in LOGISTICS_TERMS if _term_present(text, w)]
     negatives = [w for w in NEGATIVE if _term_present(text, w)]
     if negatives and not products:
         return "irrelevant", "unrelated_topic:" + ",".join(negatives[:3])
     domain = (urlparse(url).hostname or "").lower()
     if domain == "news.google.com" and products:
         return "review", "news_aggregator_requires_original_source"
+    if products and logistics and not trade:
+        return "review", "product_and_distribution_logistics_clue"
     if products and trade and score >= 12:
         return "high_potential", "product_and_trade_intent"
     if products and score >= 5:
