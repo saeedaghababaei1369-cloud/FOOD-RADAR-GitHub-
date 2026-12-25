@@ -20,12 +20,12 @@ except ImportError:  # direct script execution from scripts/
 BASE = Path(__file__).resolve().parents[1]
 DB = BASE / "data" / "radar.db"
 USER_AGENT = "FoodRadar/1.0 (+public-page research)"
-TIMEOUT = 15
-BATCH_SIZE = 25
+TIMEOUT = 10
+BATCH_SIZE = 12
 MAX_REDIRECTS = 5
 
 
-MAX_IMAGES_PER_PAGE = 5
+MAX_IMAGES_PER_PAGE = 2
 MAX_IMAGE_BYTES = 4 * 1024 * 1024
 IMAGE_HINTS = (
     "sugar", "shakar", "شکر", "قند", "bag", "sack", "گونی",
@@ -107,8 +107,6 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         local_evidence.append("iranian_phone_number")
     if re.search(r"(?:آدرس|نشانی|دفتر مرکزی|کارخانه در|واقع در).{0,60}(?:ایران|تهران|اصفهان|تبریز|مشهد|شیراز|کرج|اهواز|اراک|قم|یزد|قزوین|بندرعباس|رشت)", clean):
         local_evidence.append("iranian_address_or_location_text")
-    if any(city in clean for city in ("تهران","اصفهان","تبریز","مشهد","شیراز","کرج","اهواز","اراک","قم","یزد","قزوین","بندرعباس","رشت")):
-        local_evidence.append("iranian_city_mention")
     if re.search(r"(?:located|based|head office|factory)\s+(?:in|at)\s+iran", clean):
         local_evidence.append("iran_location_text")
     iran_local_presence = bool(local_evidence)
@@ -870,7 +868,7 @@ def extract_page(url, session):
             )
             if source_kind == "business_website":
                 contact_pages, contact_soup = extract_linked_contact_pages(
-                    soup, final_url, session, max_pages=3
+                    soup, final_url, session, max_pages=2
                 )
             else:
                 contact_pages = []
@@ -968,7 +966,7 @@ def main():
         FROM search_results AS s
         LEFT JOIN page_fetches AS p ON p.url = s.url
         WHERE s.domain <> 'news.google.com'
-          AND s.quality_status IN ('high_potential','review','low_relevance')
+          AND s.quality_status IN ('high_potential','review')
           AND (p.url IS NULL
            OR (p.status NOT LIKE 'robots_%'
                AND p.fetched_at < datetime('now','-7 days'))
@@ -1007,7 +1005,7 @@ def main():
             status = f"error_{type(exc).__name__}"
             store_fetch(con, url, status)
             print("خطا:", str(exc)[:180])
-        time.sleep(2)
+        time.sleep(1)
 
     total = con.execute("SELECT COUNT(*) FROM page_fetches").fetchone()[0]
     print("تعداد URLهای ثبت‌شده در مرحله استخراج:", total)
