@@ -3,5 +3,5 @@
   "active_products": [
     "sugar"
   ],
-  "note": "User explicitly activated sugar only. Search only sugar until user changes the active list. Fresh validation run triggered after strict active-product result classification, seller locality checks, product-local price parsing, legacy price quarantine, run-tagged extraction, and run-scoped reporting. Six configured public providers are challenged/blocked separately from empty-result responses."
+  "note": "User explicitly activated sugar only. Search only sugar until user changes the active list. Extraction-only validation run: the shared daily search cap is already consumed, so this run should perform no additional search-provider requests while applying the latest seller-source, locality, stale-price, domestic-price, and legacy-record migrations."
 }
