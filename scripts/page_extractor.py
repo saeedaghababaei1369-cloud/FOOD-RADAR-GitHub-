@@ -116,11 +116,19 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         "retailer": ("خرده فروش", "خرده‌فروش", "فروشگاه", "retailer", "retail shop"),
         "exporter": ("صادرکننده", "صادر کننده", "exporter", "export company"),
     }
+    source_kind = source_type_for_url(page_url) if page_url else "unknown"
+    publisher_source = source_kind in ("news_publisher", "research_publisher")
     supplier_roles = [
         role for role, terms in role_terms.items()
         if any(term in clean for term in terms)
     ]
+    # A publisher's own newsroom, research portal, or site metadata is not the seller.
+    if publisher_source:
+        supplier_roles = []
+        manufacturer_claim = False
     signals = {
+        "source_role": source_kind,
+        "publisher_is_not_supplier": publisher_source,
         "manufacturer_or_factory_claim": manufacturer_claim,
         "supplier_roles": supplier_roles,
         "role_evidence_is_claim_only": True,
@@ -161,7 +169,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         signals["iran_local_presence"] and primary_roles.intersection(supplier_roles)
     )
     signals["commercial_offer_without_public_price"] = bool(
-        signals["price_missing"] and (
+        not publisher_source and signals["price_missing"] and (
             signals["bulk_or_tonnage_claim"]
             or signals["factory_or_direct_claim"]
             or signals["price_on_contact_claim"]
@@ -175,7 +183,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         else "not_established_from_this_page"
     )
     signals["factory_lead_without_public_price"] = bool(
-        signals["price_missing"] and signals["manufacturer_or_factory_claim"]
+        not publisher_source and signals["price_missing"] and signals["manufacturer_or_factory_claim"]
     )
     signals["factory_lead_location_needs_verification"] = bool(
         signals["manufacturer_or_factory_claim"] and not signals["iran_local_presence"]
@@ -185,7 +193,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         signals["contact_emails"] or signals["contact_phones"]
     )
     signals["quote_required"] = bool(
-        signals["iran_local_presence"] and signals["price_missing"] and (
+        not publisher_source and signals["iran_local_presence"] and signals["price_missing"] and (
             signals["manufacturer_or_factory_claim"] or signals["price_on_contact_claim"]
             or any(role in supplier_roles for role in ("importer", "distributor", "wholesaler"))
         )
@@ -561,14 +569,19 @@ def source_type_for_url(url):
     )
     news = (
         "news.google.com", "tejaratnews.com", "tasnimnews.com",
-        "mehrnews.com", "irna.ir", "isna.ir", "khabaronline.ir"
+        "mehrnews.com", "irna.ir", "isna.ir", "khabaronline.ir",
+        "bourse24.ir", "tahlilbazaar.com", "yjc.ir", "ilna.ir",
+        "hamshahrionline.ir"
     )
+    research = ("ensani.ir", "sid.ir", "noormags.ir")
     if any(host == d or host.endswith("." + d) for d in social):
         return "social_platform"
     if any(host == d or host.endswith("." + d) for d in marketplaces):
         return "marketplace_or_directory"
     if any(host == d or host.endswith("." + d) for d in news):
         return "news_publisher"
+    if any(host == d or host.endswith("." + d) for d in research):
+        return "research_publisher"
     if host:
         return "business_website"
     return "unknown"
@@ -836,7 +849,12 @@ def extract_page(url, session):
                     site_name = tag["content"].strip()
                     if site_name:
                         break
-            seller = structured["sellers"][0] if structured["sellers"] else site_name
+            source_kind = source_type_for_url(final_url)
+            seller = structured["sellers"][0] if structured["sellers"] else (
+                site_name if source_kind == "business_website" else ""
+            )
+            if source_kind in ("news_publisher", "research_publisher"):
+                seller = ""
             for tag in soup(["script", "style", "noscript", "svg"]):
                 tag.decompose()
             page_text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
