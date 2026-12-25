@@ -25,6 +25,136 @@ BATCH_SIZE = 25
 MAX_REDIRECTS = 5
 
 
+MAX_IMAGES_PER_PAGE = 5
+MAX_IMAGE_BYTES = 4 * 1024 * 1024
+IMAGE_HINTS = (
+    "sugar", "shakar", "شکر", "قند", "bag", "sack", "گونی",
+    "warehouse", "انبار", "truck", "تریلی", "factory", "کارخانه",
+    "product", "محصول", "pack", "بسته"
+)
+IMAGE_SKIP_HINTS = ("avatar", "icon", "favicon", "tracking", "pixel", "spacer")
+
+
+def extract_commercial_signals(text, normalized_prices=None):
+    """Extract seller/listing behavior signals without treating claims as facts."""
+    clean = digits(text or "").lower()
+    prices = normalized_prices or []
+    signals = {
+        "bulk_or_tonnage_claim": any(term in clean for term in (
+            "تناژ", "تناژ بالا", "تن در", "هر تن", "محموله", "بار عمده",
+            "metric ton", "tonnes", "tons", "bulk"
+        )),
+        "factory_or_direct_claim": any(term in clean for term in (
+            "زیر قیمت کارخانه", "قیمت کارخانه", "درب کارخانه",
+            "مستقیم کارخانه", "بدون واسطه", "factory direct", "mill direct"
+        )),
+        "price_on_contact_claim": any(term in clean for term in (
+            "تماس بگیرید", "جهت استعلام", "استعلام قیمت", "قیمت توافقی",
+            "قیمت روز", "قیمت لحظه ای", "تماس جهت قیمت", "call for price",
+            "price on request", "quotation on request"
+        )),
+        "price_missing": not bool(prices),
+        "price_placeholder_or_outlier_review": False,
+        "price_review_reasons": [],
+    }
+    for item in prices:
+        amount = item.get("amount")
+        if (item.get("currency") == "IRR_TOMAN" and item.get("unit") == "kg"
+                and amount is not None and amount <= 1000):
+            signals["price_placeholder_or_outlier_review"] = True
+            signals["price_review_reasons"].append(
+                "very_low_toman_per_kg_requires_manual_validation"
+            )
+    signals["commercial_offer_without_public_price"] = bool(
+        signals["price_missing"] and (
+            signals["bulk_or_tonnage_claim"]
+            or signals["factory_or_direct_claim"]
+            or signals["price_on_contact_claim"]
+        )
+    )
+    return signals
+
+
+def _image_candidates(soup, page_url, max_images=MAX_IMAGES_PER_PAGE):
+    """Rank public page images for OCR; prioritize packaging, stock and logistics clues."""
+    candidates, seen = [], set()
+    for tag in soup.find_all("img"):
+        raw = tag.get("src") or tag.get("data-src") or tag.get("data-lazy-src")
+        if not raw:
+            continue
+        image_url = urljoin(page_url, raw.strip())
+        parsed = urlparse(image_url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            continue
+        key = image_url.split("#", 1)[0]
+        if key in seen:
+            continue
+        seen.add(key)
+        alt = " ".join((tag.get("alt") or "", tag.get("title") or "")).strip()
+        hint_text = f"{alt} {parsed.path}".lower()
+        if any(term in hint_text for term in IMAGE_SKIP_HINTS):
+            continue
+        width, height = tag.get("width"), tag.get("height")
+        try:
+            if width and height and int(width) < 120 and int(height) < 80:
+                continue
+        except (TypeError, ValueError):
+            pass
+        score = sum(2 for term in IMAGE_HINTS if term in hint_text)
+        candidates.append((score, image_url, alt))
+    candidates.sort(key=lambda item: (-item[0], item[1]))
+    return [{"url": url, "alt": alt} for _, url, alt in candidates[:max_images]]
+
+
+def extract_image_evidence(soup, page_url, session, max_images=MAX_IMAGES_PER_PAGE):
+    """OCR a bounded number of relevant public images embedded in a public listing page."""
+    evidence = []
+    for candidate in _image_candidates(soup, page_url, max_images):
+        item = {"image_url": candidate["url"], "alt": candidate["alt"],
+                "ocr_text": "", "status": "pending"}
+        response = None
+        try:
+            if not public_http_url(candidate["url"]):
+                item["status"] = "blocked_non_public_or_invalid_url"
+            elif not robots_allowed(candidate["url"], session):
+                item["status"] = "robots_disallowed_or_unavailable"
+            else:
+                response = safe_get(candidate["url"], session, stream=True)
+                final_url = response.url or candidate["url"]
+                if final_url != candidate["url"] and not robots_allowed(final_url, session):
+                    item["status"] = "redirect_target_robots_disallowed"
+                elif response.status_code >= 400:
+                    item["status"] = f"http_{response.status_code}"
+                elif not response.headers.get("Content-Type", "").lower().startswith("image/"):
+                    item["status"] = "not_image_content"
+                else:
+                    declared = response.headers.get("Content-Length")
+                    if declared and int(declared) > MAX_IMAGE_BYTES:
+                        item["status"] = "image_too_large"
+                    else:
+                        chunks, size = [], 0
+                        for chunk in response.iter_content(chunk_size=65536):
+                            if not chunk:
+                                continue
+                            size += len(chunk)
+                            if size > MAX_IMAGE_BYTES:
+                                break
+                            chunks.append(chunk)
+                        if size > MAX_IMAGE_BYTES:
+                            item["status"] = "image_too_large"
+                        else:
+                            item["ocr_text"] = ocr_image_text(b"".join(chunks))
+                            item["status"] = "ocr_text_found" if item["ocr_text"] else "ocr_no_text"
+                            item["image_url"] = final_url
+        except Exception as exc:
+            item["status"] = f"image_error_{type(exc).__name__}"
+        finally:
+            if response is not None:
+                response.close()
+        evidence.append(item)
+    return evidence
+
+
 def digits(value):
     return value.translate(str.maketrans(
         "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩",
@@ -56,13 +186,13 @@ def public_http_url(url):
         return False
 
 
-def safe_get(url, session):
+def safe_get(url, session, stream=False):
     """Follow a small number of redirects, validating every destination first."""
     current = url
     for _ in range(MAX_REDIRECTS + 1):
         if not public_http_url(current):
             raise ValueError("blocked_non_public_or_invalid_url")
-        response = session.get(current, timeout=TIMEOUT, allow_redirects=False)
+        response = session.get(current, timeout=TIMEOUT, allow_redirects=False, stream=stream)
         if response.status_code not in (301, 302, 303, 307, 308):
             return response
         location = response.headers.get("Location")
@@ -236,11 +366,13 @@ def ensure_schema(con):
             products TEXT,
             structured_offers TEXT,
             normalized_prices TEXT,
-            commercial_terms TEXT
+            commercial_terms TEXT,
+            visual_evidence TEXT,
+            commercial_signals TEXT
         )
     """)
     columns = {row[1] for row in con.execute("PRAGMA table_info(page_fetches)")}
-    for name in ("seller", "products", "structured_offers", "normalized_prices", "commercial_terms"):
+    for name in ("seller", "products", "structured_offers", "normalized_prices", "commercial_terms", "visual_evidence", "commercial_signals"):
         if name not in columns:
             con.execute(f"ALTER TABLE page_fetches ADD COLUMN {name} TEXT")
     con.executescript("""
@@ -280,8 +412,9 @@ def store_fetch(con, url, status, result=None):
     con.execute("""
         INSERT OR REPLACE INTO page_fetches
         (url,domain,title,prices,phones,keywords,excerpt,status,fetched_at,
-         seller,products,structured_offers,normalized_prices,commercial_terms)
-        VALUES (?,?,?,?,?,?,?, ?,CURRENT_TIMESTAMP,?,?,?,?,?)
+         seller,products,structured_offers,normalized_prices,commercial_terms,
+         visual_evidence,commercial_signals)
+        VALUES (?,?,?,?,?,?,?, ?,CURRENT_TIMESTAMP,?,?,?,?,?,?,?)
     """, (
         url,
         final_domain,
@@ -296,6 +429,8 @@ def store_fetch(con, url, status, result=None):
         json.dumps(result.get("structured_offers", []), ensure_ascii=False),
         json.dumps(result.get("normalized_prices", []), ensure_ascii=False),
         json.dumps(result.get("commercial_terms", {}), ensure_ascii=False),
+        json.dumps(result.get("visual_evidence", []), ensure_ascii=False),
+        json.dumps(result.get("commercial_signals", {}), ensure_ascii=False),
     ))
     for item in result.get("normalized_prices", []):
         amount = item.get("amount")
@@ -401,6 +536,7 @@ def extract_page(url, session):
     is_image = content_type.startswith("image/")
     structured = {"products": [], "sellers": [], "offers": []}
     seller = ""
+    visual_evidence = []
 
     if is_pdf:
         try:
@@ -444,6 +580,10 @@ def extract_page(url, session):
         for tag in soup(["script", "style", "noscript", "svg"]):
             tag.decompose()
         page_text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
+        visual_evidence = extract_image_evidence(soup, final_url, session)
+        visual_text = " ".join(item.get("ocr_text", "") for item in visual_evidence if item.get("ocr_text"))
+        if visual_text:
+            page_text = f"{page_text} {visual_text}"
     else:
         return None, "not_html_pdf_or_image"
 
@@ -472,6 +612,8 @@ def extract_page(url, session):
         "structured_offers": structured["offers"],
         "prices": prices,
         "commercial_terms": extract_commercial_terms(page_text),
+        "visual_evidence": visual_evidence,
+        "commercial_signals": extract_commercial_signals(page_text, normalize_price_evidence(clean)),
         "normalized_prices": normalize_price_evidence(clean) + [
             item for offer in structured["offers"]
             for item in normalize_price_evidence(
