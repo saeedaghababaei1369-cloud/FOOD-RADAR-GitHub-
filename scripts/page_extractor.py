@@ -77,6 +77,13 @@ def apply_price_evidence_quality_rules(prices, commercial_signals):
     """Keep foreign, global-reference, and unlocated prices auditable but untrusted."""
     for item in prices:
         reasons = list(item.get("review_reasons") or [])
+        if (
+            item.get("currency") == "IRR_TOMAN"
+            and item.get("unit") == "kg"
+            and item.get("amount") is not None
+            and item.get("amount") <= 1000
+        ):
+            reasons.append("implausibly_low_toman_per_kg")
         if item.get("currency") != "IRR_TOMAN":
             reasons.append("non_toman_price_not_domestic_comparable")
         if not commercial_signals.get("iran_local_presence"):
@@ -829,6 +836,9 @@ def source_type_for_url(url):
 def store_fetch(con, url, status, result=None):
     parsed = urlparse(url)
     result = result or {}
+    result_prices = result.get("normalized_prices", [])
+    result_signals = result.get("commercial_signals", {})
+    apply_price_evidence_quality_rules(result_prices, result_signals)
     final_url = result.get("url") or url
     final_domain = result.get("domain") or parsed.netloc
     con.execute("""
@@ -864,14 +874,14 @@ def store_fetch(con, url, status, result=None):
         result.get("seller", ""),
         json.dumps(result.get("products", []), ensure_ascii=False),
         json.dumps(result.get("structured_offers", []), ensure_ascii=False),
-        json.dumps(result.get("normalized_prices", []), ensure_ascii=False),
+        json.dumps(result_prices, ensure_ascii=False),
         json.dumps(result.get("commercial_terms", {}), ensure_ascii=False),
         json.dumps(result.get("visual_evidence", []), ensure_ascii=False),
         json.dumps(result.get("commercial_signals", {}), ensure_ascii=False),
         os.environ.get("GITHUB_RUN_ID", "local"),
         os.environ.get("GITHUB_RUN_ATTEMPT", "1"),
     ))
-    for item in result.get("normalized_prices", []):
+    for item in result_prices:
         amount = item.get("amount")
         currency = item.get("currency")
         raw_evidence = item.get("raw_evidence") or ""
