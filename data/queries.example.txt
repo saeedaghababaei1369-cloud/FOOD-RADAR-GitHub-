@@ -28,33 +28,12 @@ site:sheypoor.com فروش شکر عمده
 site:telegram.me فروش شکر برزیلی عمده
 site:t.me شکر تناژ قیمت عمده
 site:instagram.com شکر عمده واردکننده
-# انگلیسی: تأمین‌کنندگان و واردات
-sugar wholesale supplier Iran bulk price
-Brazilian raw sugar ICUMSA 45 bulk supplier
-Brazil sugar exporter CIF Bandar Abbas
-white refined sugar 50kg bags wholesale Iran
-sugar importer distributor Iran contact
-bulk sugar stock warehouse Iran
-sugar mill direct factory price Iran
-raw cane sugar shipment Middle East supplier
-sugar tender Iran bulk procurement
-# دایرکتوری‌های تجارت بین‌المللی و بازارهای B2B
-site:alibaba.com Brazilian ICUMSA 45 sugar bulk supplier
-site:tradekey.com Brazil raw sugar exporter
-site:go4worldbusiness.com sugar supplier Brazil bulk
-site:globalsources.com refined white sugar supplier
-site:ec21.com raw cane sugar ICUMSA 45
-site:tradeindia.com sugar wholesale bulk supplier
-site:europages.com sugar importer wholesaler
-site:iran-tejarat.com فروش شکر عمده تناژ
-site:basalam.com شکر عمده فروش
-site:sanat.ir کارخانه قند فروش شکر
-# پرتغالی و عربی برای کشف سرنخ خارجی
-acucar brasileiro exportacao fornecedor atacado
-acucar VHP ICUMSA 45 exportacao preco tonelada
-موردو سكر برازيلي بالجملة مورد ايران
-مورد سكر خام برازيلي تصدير سعر الطن
-
+# تأمین‌کنندگان و توزیع‌کنندگان داخل ایران؛ کالای وارداتی فقط از موجودی بازار داخلی
+فروش شکر وارداتی موجود انبار ایران قیمت عمده
+پخش‌کننده داخلی شکر خارجی موجودی انبار قیمت همکاری
+عمده‌فروش شکر وارداتی تحویل داخل ایران قیمت روز
+فروشنده شکر برزیلی موجود در انبار ایران تناژ
+شرکت پخش مواد غذایی وارداتی موجودی داخل کشور
 # فروشنده و آگهی‌های تخصصی: انواع شکر و شرایط تحویل
 "ICUMSA 45" sugar supplier price FOB CIF
 "VHP sugar" Brazil exporter quotation metric ton
@@ -105,8 +84,6 @@ sugar FOB Santos Brazil exporter stock
 sugar CFR Middle East buyer seller
 sugar tender procurement wholesale Iran
 sugar warehouse stock lot sale metric tonnes
-
-
 
 # سرنخ‌های زنجیره توزیع و لجستیک؛ این‌ها فروشنده قطعی نیستند، مسیر کشف‌اند
 # انبار، تخلیه، بارگیری، باسکول و ناوگان
@@ -177,7 +154,6 @@ frozen chicken poultry bulk exporter wholesale supplier
 فروش رب گوجه فرنگی عمده بشکه‌ای و فله
 tomato paste bulk supplier exporter aseptic drums price
 
-
 # آگهی‌های بی‌قیمت، قیمت صوری و فروش لحظه‌ای؛ سرنخ‌اند نه قیمت معتبر
 site:divar.ir شکر تناژ بالا قیمت توافقی فروش عمده
 site:divar.ir شکر زیر قیمت کارخانه تماس بگیرید تناژ
@@ -190,7 +166,6 @@ site:sheypoor.com فروش شکر تناژ بالا مستقیم کارخانه
 "فروش فوری شکر" "موجودی انبار" عمده
 "گونی شکر" کارخانه شماره تماس فروش عمده
 "کیسه شکر" نام کارخانه انبار پخش عمده تهران
-
 
 # شبکه‌های اجتماعی و پیام‌رسان‌ها؛ فقط محتوا و کانال‌های عمومی قابل دسترس
 # تلگرام عمومی: کانال، پست، متن تبلیغ و عکس آگهی
@@ -253,17 +228,23 @@ site:gap.im عمده فروشی مواد غذایی واردات قیمت
 site:igap.net شکر عمده واردکننده قیمت تناژ
 site:igap.net مواد غذایی عمده فروش مستقیم کارخانه
 
-# کارخانه و تولیدکننده مستقیم؛ جست‌وجوی قیمت استعلامی و ظرفیت تولید
-"Brazil sugar mill" manufacturer export sales RFQ ICUMSA 45
-"Brazilian sugar refinery" "request a quote" bulk export
-"white sugar manufacturer" "price on request" metric tons
-"raw sugar producer" annual capacity export sales contact
-site:linkedin.com/company sugar mill refinery manufacturer export sales
-"شکر کارخانه تولیدکننده" ظرفیت تولید صادرات استعلام قیمت
-"کارخانه قند" فروش عمده تناژ واحد بازرگانی صادرات
-"تولیدکننده روغن خوراکی" ظرفیت تولید فروش عمده استعلام قیمت
-"کارخانه برنج" صادرات عمده درخواست قیمت تناژ
-"manufacturer" "bulk food ingredients" "request a quote" factory
-"fábrica de açúcar" exportação cotação tonelada
-"şeker fabrikası" ihracat fiyat teklifi üretici
-"сахарный завод" производитель экспорт запрос цены
+# فقط کارخانه‌ها و تولیدکنندگان مستقر در ایران؛ قیمت استعلامی و ظرفیت تولید
+"کارخانه قند ایران" فروش عمده تناژ واحد فروش
+"کارخانه قند" "قیمت درب کارخانه" شکر ایران
+"کارخانه شکر" ایران ظرفیت تولید فروش تناژ استعلام قیمت
+"شرکت تولیدی روغن خوراکی" ایران فروش عمده ظرفیت تولید
+"کارخانه روغن نباتی" فروش فله بشکه تناژ ایران
+"کارخانه برنج" ایران فروش عمده تناژ قیمت درب کارخانه
+"کارخانه آرد" ایران فروش عمده تناژ واحد بازرگانی
+"کارخانه تولید رب گوجه فرنگی" ایران فروش بشکه‌ای عمده
+"کارخانه خوراک دام" ایران فروش ذرت کنجاله سویا تناژ
+"کارخانه لبنیات" ایران شیر خشک صنعتی فروش عمده
+"تولیدکننده مواد غذایی ایران" درخواست استعلام قیمت عمده
+"واحد فروش کارخانه" مواد غذایی ایران تماس عمده
+"واحد بازرگانی کارخانه" مواد غذایی ایران ظرفیت تولید
+"فروش مستقیم کارخانه" مواد غذایی ایران قیمت همکاری تناژ
+"فروش درب کارخانه" شکر روغن برنج آرد ایران
+"تولیدکننده ایرانی" شکر روغن برنج آرد فروش عمده
+"کارخانه" "درخواست پیش فاکتور" مواد غذایی ایران
+"کارخانه" "فرم استعلام قیمت" مواد غذایی ایران
+"کارخانه" "فروش تناژ" مواد غذایی ایران
