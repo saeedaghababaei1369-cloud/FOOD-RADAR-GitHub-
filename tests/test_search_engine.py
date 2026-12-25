@@ -450,7 +450,10 @@ class DatabaseTests(unittest.TestCase):
             self.assertIn("metric_ton", row[4])
             self.assertIn("FOB", row[5])
             self.assertEqual(con.execute("SELECT COUNT(*) FROM price_evidence").fetchone()[0], 1)
-            self.assertEqual(con.execute("SELECT COUNT(*) FROM price_history").fetchone()[0], 1)
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM price_history").fetchone()[0], 0)
+            self.assertEqual(
+                con.execute("SELECT review_required FROM price_evidence").fetchone()[0], 1
+            )
             self.assertEqual(
                 con.execute("SELECT url FROM price_evidence").fetchone()[0],
                 "https://publisher.example/sugar-offer"
@@ -835,6 +838,17 @@ class DatabaseTests(unittest.TestCase):
         self.assertIn(
             "very_low_toman_per_kg_requires_manual_validation",
             signals["price_review_reasons"]
+        )
+        self.assertTrue(signals["price_missing"])
+
+    def test_verified_domestic_toman_price_is_not_missing(self):
+        signals = extract_commercial_signals(
+            "شرکت فروش شکر هر کیلو ۱۸۰,۰۰۰ تومان",
+            [{
+                "amount": 180000, "currency": "IRR_TOMAN", "unit": "kg",
+                "review_required": False
+            }],
+            page_url="https://seller.example.ir/contact"
         )
         self.assertFalse(signals["price_missing"])
 
