@@ -928,6 +928,45 @@ def record_run(query, engine, received, new, error, elapsed, empty_results=False
         con.close()
 
 
+def reclassify_known_non_supplier_results(con):
+    """Downgrade legacy publisher/price-aggregator rows without issuing network requests."""
+    columns = {row[1] for row in con.execute("PRAGMA table_info(search_results)")}
+    required = {
+        "id", "title", "snippet", "url", "relevance_score",
+        "product_category", "quality_status", "quality_reason", "relevance_reason"
+    }
+    if not required.issubset(columns):
+        return 0
+    rows = con.execute("""
+        SELECT id,title,snippet,url,relevance_score,product_category,
+               quality_status,quality_reason
+        FROM search_results
+    """).fetchall()
+    changed = 0
+    for row in rows:
+        domain = (urlparse(row[3]).hostname or "").lower()
+        is_news = (
+            domain == "news.google.com"
+            or any(domain == item or domain.endswith("." + item) for item in NEWS_PUBLISHER_DOMAINS)
+            or any(domain == item or domain.endswith("." + item) for item in RESEARCH_PUBLISHER_DOMAINS)
+        )
+        is_price_aggregator = domain == "alanchand.com" or domain.endswith(".alanchand.com")
+        if not (is_news or is_price_aggregator):
+            continue
+        quality, reason = classify_result(
+            row[1] or "", row[2] or "", row[3] or "",
+            int(row[4] or 0), expected_category=row[5] or None
+        )
+        if quality != row[6] or reason != row[7]:
+            con.execute("""
+                UPDATE search_results
+                SET quality_status=?,quality_reason=?,relevance_reason=?
+                WHERE id=?
+            """, (quality, reason, reason, row[0]))
+            changed += 1
+    return changed
+
+
 def apply_daily_query_budget(queries, executed_queries, daily_limit):
     """Apply a shared daily query cap across repeated workflow runs."""
     executed = set(executed_queries or [])
@@ -950,6 +989,9 @@ def run(queries):
     daily_limit = max(len(active_products), min(3 * len(active_products), 53))
     con = connect()
     try:
+        reclassified = reclassify_known_non_supplier_results(con)
+        if reclassified:
+            print(f"بازطبقه‌بندی منابع خبری و تجمیع‌گر قیمت: {reclassified} مورد")
         today = datetime.now(timezone.utc).date().isoformat()
         executed_queries = {
             row[0] for row in con.execute("""
