@@ -552,7 +552,7 @@ class FactoryRFQSignalTests(unittest.TestCase):
           <a href="mailto:sales@example.com">Sales</a>
         """, "html.parser")
         signals = extract_commercial_signals(
-            "کارخانه تولید شکر ظرفیت تولید ۵۰۰۰۰ تن در سال sales@example.com",
+            "کارخانه تولید شکر ظرفیت تولید ۵۰۰۰۰ تن در سال",
             [], soup, "https://factory.example.com/products"
         )
         self.assertTrue(signals["manufacturer_or_factory_claim"])
