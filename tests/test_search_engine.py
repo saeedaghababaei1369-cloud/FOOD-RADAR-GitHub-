@@ -144,6 +144,88 @@ class DatabaseTests(unittest.TestCase):
             self.assertEqual(row, ("شرکت نمونه", "IRR_TOMAN", "kg", "trusted"))
             con.close()
 
+    def test_store_fetch_never_trusts_publisher_prices_even_with_spoofed_signals(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            con = sqlite3.connect(Path(tmp) / "radar.db")
+            page_extractor.ensure_schema(con)
+            url = "https://www.ilna.ir/news/sugar"
+            result = {
+                "url": url, "domain": "www.ilna.ir", "seller": "شرکت نمونه",
+                "products": ["شکر"],
+                "commercial_signals": {
+                    "iran_local_presence": True,
+                    "source_is_not_supplier": False,
+                    "seller_identity_verified": True
+                },
+                "normalized_prices": [{
+                    "amount": 180000, "currency": "IRR_TOMAN", "unit": "kg",
+                    "raw_evidence": "هر کیلو شکر ۱۸۰,۰۰۰ تومان",
+                    "confidence": 0.95
+                }]
+            }
+            page_extractor.store_fetch(con, url, "http_200", result)
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM price_history").fetchone()[0], 0)
+            evidence = con.execute(
+                "SELECT review_required,review_reasons FROM price_evidence"
+            ).fetchone()
+            self.assertEqual(evidence[0], 1)
+            self.assertIn("source_is_not_supplier", evidence[1])
+            con.close()
+
+    def test_store_fetch_rejects_marketplace_brand_as_seller_identity(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            con = sqlite3.connect(Path(tmp) / "radar.db")
+            page_extractor.ensure_schema(con)
+            url = "https://buskool.com/listing/sugar"
+            result = {
+                "url": url, "domain": "buskool.com", "seller": "باسکول",
+                "products": ["شکر"],
+                "commercial_signals": {
+                    "iran_local_presence": True,
+                    "source_is_not_supplier": False,
+                    "seller_identity_verified": True
+                },
+                "normalized_prices": [{
+                    "amount": 180000, "currency": "IRR_TOMAN", "unit": "kg",
+                    "raw_evidence": "هر کیلو شکر ۱۸۰,۰۰۰ تومان",
+                    "confidence": 0.95
+                }]
+            }
+            page_extractor.store_fetch(con, url, "http_200", result)
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM price_history").fetchone()[0], 0)
+            evidence = con.execute(
+                "SELECT review_required,review_reasons FROM price_evidence"
+            ).fetchone()
+            self.assertEqual(evidence[0], 1)
+            self.assertIn("seller_identity_unverified", evidence[1])
+            con.close()
+
+    def test_store_fetch_keeps_named_local_marketplace_seller_eligible(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            con = sqlite3.connect(Path(tmp) / "radar.db")
+            page_extractor.ensure_schema(con)
+            url = "https://buskool.com/listing/sugar-123"
+            result = {
+                "url": url, "domain": "buskool.com", "seller": "شرکت پخش نمونه",
+                "products": ["شکر"],
+                "commercial_signals": {
+                    "iran_local_presence": True,
+                    "source_is_not_supplier": False,
+                    "seller_identity_verified": True
+                },
+                "normalized_prices": [{
+                    "amount": 180000, "currency": "IRR_TOMAN", "unit": "kg",
+                    "raw_evidence": "هر کیلو شکر ۱۸۰,۰۰۰ تومان",
+                    "confidence": 0.95
+                }]
+            }
+            page_extractor.store_fetch(con, url, "http_200", result)
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM price_history").fetchone()[0], 1)
+            con.close()
+
     def test_legacy_publisher_and_aggregator_pages_are_not_sellers(self):
         import json
         import sqlite3
