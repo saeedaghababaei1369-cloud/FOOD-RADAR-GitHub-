@@ -35,32 +35,16 @@ site:instagram.com شکر عمده واردکننده
 فروشنده شکر برزیلی موجود در انبار ایران تناژ
 شرکت پخش مواد غذایی وارداتی موجودی داخل کشور
 # فروشنده و آگهی‌های تخصصی: انواع شکر و شرایط تحویل
-"VHP sugar" Brazil exporter quotation metric ton
-"Brazilian white sugar" 50kg bags wholesale supplier
-"raw cane sugar" bulk stock seller warehouse
-"ICUMSA 150" sugar bulk supplier offer
-"ICUMSA 600-1200" raw sugar seller
-"crystal sugar" wholesale distributor price
-"beet sugar" factory bulk supplier
 "شکر برزیلی ICUMSA 45" فروشنده قیمت هر تن
 "فروش شکر خام" تناژ موجودی انبار
 "کارخانه قند" فروش مستقیم شکر سفید
 "خریدار و فروشنده شکر" عمده تناژ
-site:mercadolivre.com.br açúcar atacado fornecedor
-site:olx.com.br açúcar venda atacado
-site:facebook.com "açúcar" "atacado" fornecedor
-site:instagram.com "sugar" "bulk" supplier
 site:t.me "شکر برزیلی" فروش عمده
 site:divar.ir "شکر عمده" فروش
 site:basalam.com "شکر عمده" قیمت
 site:buskool.com "شکر" تناژ
 # عربی، ترکی و روسی برای پوشش منطقه‌ای
-"سكر خام" مورد تصدير البرازيل CIF
 "سكر أبيض" مصنع مورد بالجملة
-"şeker toptan" tedarikçi fiyat
-"ham şeker" Brezilya ihracatçı
-"сахар оптом" поставщик цена тонна
-"тростниковый сахар" Бразилия экспорт поставщик
 # شرایط تجاری و حمل
 
 # سرنخ‌های زنجیره توزیع و لجستیک؛ این‌ها فروشنده قطعی نیستند، مسیر کشف‌اند
@@ -85,46 +69,30 @@ site:buskool.com "شکر" تناژ
 "weighbridge" food warehouse bulk supplier Iran
 "bulk terminal" sugar distribution Iran
 "مستودع سكر" شاحنات توزيع جملة
-"descarga de caminhão" açúcar armazém distribuição atacado
 
 # چندکالایی: غلات، حبوبات، روغن و مواد غذایی پایه
 # برنج
 فروش برنج عمده تناژ قیمت هر تن ایران
 تأمین کننده برنج پاکستانی هندی ایرانی عمده
 rice wholesale bulk supplier Iran price per metric ton
-basmati rice exporter supplier FOB CIF quotation
 # گندم و آرد
 فروش گندم خوراکی و دامی تناژ قیمت عمده
 خرید گندم عمده کارخانه آرد تأمین کننده
-wheat bulk supplier exporter price metric ton
-milling wheat exporter FOB CIF offer
-wheat flour wholesale manufacturer bulk price
 # روغن خوراکی
 فروش روغن خوراکی عمده بشکه و فله قیمت
 واردکننده روغن آفتابگردان سویا پالم عمده
-vegetable cooking oil bulk supplier exporter price
-sunflower oil soybean oil palm oil wholesale quotation
-edible oil 20L  drums bulk supplier CIF
 # ذرت و سویا
 فروش ذرت دامی تناژ قیمت عمده واردکننده
 کنجاله سویا و دانه سویا فروش عمده تناژ
-yellow corn maize bulk exporter supplier price
-soybean meal bulk supplier metric ton quotation
 # حبوبات
 فروش عدس نخود لوبیا عمده تناژ قیمت
 واردکننده حبوبات عمده تأمین مستقیم
-lentils chickpeas kidney beans wholesale bulk supplier
-pulses exporter supplier price metric ton FOB CIF
 # لبنیات و پروتئین
 فروش شیر خشک صنعتی عمده قیمت تناژ
 پودر شیر کم چرب واردکننده عمده تأمین کننده
-skimmed milk powder bulk exporter supplier price
-milk powder wholesale supplier metric ton quotation
 فروش مرغ منجمد عمده واردکننده قیمت
-frozen chicken poultry bulk exporter wholesale supplier
 # رب و فرآورده‌های غذایی
 فروش رب گوجه فرنگی عمده بشکه‌ای و فله
-tomato paste bulk supplier exporter aseptic drums price
 
 # آگهی‌های بی‌قیمت، قیمت صوری و فروش لحظه‌ای؛ سرنخ‌اند نه قیمت معتبر
 site:divar.ir شکر تناژ بالا قیمت توافقی فروش عمده
