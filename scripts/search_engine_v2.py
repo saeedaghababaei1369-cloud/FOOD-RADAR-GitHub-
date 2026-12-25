@@ -59,9 +59,29 @@ def detect_product_category(text):
     return max(matches)[1] if matches else None
 
 
+def is_domestic_scope_query(query):
+    """Keep discovery focused on suppliers and stock physically offered in Iran."""
+    import re
+    value = (query or "").strip().lower()
+    if not value:
+        return False
+    overseas_trade = (
+        "exporter", "export offer", "export quotation", "exportation",
+        "fob", "cif", "santos", "metric ton exporter",
+        "صادرات", "صادرکننده", "فروش صادراتی", "بازار صادرات"
+    )
+    if any(_term_present(value, term) for term in overseas_trade):
+        return False
+    has_persian = re.search(r"[\u0600-\u06ff]", value) is not None
+    iran_anchor = any(_term_present(value, term) for term in (
+        "iran", "iranian", "ایران", "ایرانی", "داخل کشور",
+        "داخل ایران", "موجودی انبار ایران", "تحویل داخل ایران"
+    ))
+    return has_persian or iran_anchor
+
 def select_daily_queries(queries, day=None, daily_limit=50):
     """Select a rotating, category-balanced daily batch to bound network usage."""
-    unique = list(dict.fromkeys(q.strip() for q in queries if q and q.strip()))
+    unique = list(dict.fromkeys(q.strip() for q in queries if q and q.strip() and is_domestic_scope_query(q)))
     if len(unique) <= daily_limit:
         return unique
     if day is None:
@@ -702,11 +722,15 @@ if __name__ == "__main__":
         raise SystemExit(
             "فایل عبارت‌ها پیدا نشد؛ data/queries.txt یا data/queries.example.txt لازم است."
         )
-    queries = [
+    raw_queries = [
         line.strip()
         for line in query_source.read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     ]
+    queries = [q for q in raw_queries if is_domestic_scope_query(q)]
+    excluded_queries = len(raw_queries) - len(queries)
+    if excluded_queries:
+        print(f"خارج از محدوده بازار داخلی حذف شد: {excluded_queries} عبارت")
     if not queries:
         raise SystemExit("فایل queries.txt خالی است؛ عبارتی برای جست‌وجو وجود ندارد.")
     selected_queries = select_daily_queries(queries)
