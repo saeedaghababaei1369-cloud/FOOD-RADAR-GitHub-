@@ -909,6 +909,13 @@ def record_run(query, engine, received, new, error, elapsed, empty_results=False
         con.close()
 
 
+def apply_daily_query_budget(queries, executed_queries, daily_limit):
+    """Apply a shared daily query cap across repeated workflow runs."""
+    executed = set(executed_queries or [])
+    remaining = max(0, int(daily_limit) - len(executed))
+    return [query for query in dict.fromkeys(queries) if query not in executed][:remaining]
+
+
 def run(queries):
     active_products = load_active_products()
     if not active_products:
@@ -921,6 +928,29 @@ def run(queries):
     if not queries:
         print("جست‌وجو متوقف است: برای کالاهای فعال عبارت جست‌وجوی متناظر تعریف نشده؛ هیچ درخواست شبکه‌ای ارسال نشد.")
         return
+    daily_limit = max(len(active_products), min(3 * len(active_products), 53))
+    con = connect()
+    try:
+        today = datetime.now(timezone.utc).date().isoformat()
+        executed_queries = {
+            row[0] for row in con.execute("""
+                SELECT DISTINCT query FROM search_runs
+                WHERE date(started_at)=? AND COALESCE(query,'') <> ''
+            """, (today,))
+        }
+    finally:
+        con.close()
+    remaining_queries = apply_daily_query_budget(
+        queries, executed_queries, daily_limit
+    )
+    if not remaining_queries:
+        print(
+            f"سقف روزانه جست‌وجو مصرف شده است: {len(executed_queries)} "
+            f"عبارت از {daily_limit}؛ هیچ درخواست جدیدی ارسال نشد."
+        )
+        return
+    queries = remaining_queries
+    print(f"عبارت‌های مجاز باقی‌مانده امروز: {len(queries)} از سقف {daily_limit}")
     connect().close()
     disabled = {}
     for query in queries:
