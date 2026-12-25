@@ -938,6 +938,36 @@ def quarantine_legacy_price_evidence(con):
             """, (history[0],))
 
 
+PLATFORM_BRAND_NAMES = {
+    "buskool.com": ("باسکول", "buskool"),
+    "divar.ir": ("دیوار", "divar"),
+    "sheypoor.com": ("شیپور", "sheypoor"),
+    "torob.com": ("ترب", "torob"),
+    "basalam.com": ("باسلام", "basalam"),
+    "parscenter.com": ("پارس سنتر", "پارس‌سنتر", "parscenter"),
+    "jooyeshgar.com": ("جویشگر", "jooyeshgar"),
+    "panikad.com": ("پانیکاد", "panikad"),
+    "eforosh.com": ("ایفروش", "eforosh"),
+}
+
+
+def normalize_identity_text(value):
+    value = (value or "").casefold().replace("\u200c", "").replace("\u200f", "")
+    return re.sub(r"\\s+", "", value)
+
+
+def is_platform_brand_seller(url_or_host, seller):
+    host = (
+        (urlparse(url_or_host).hostname or "").lower()
+        if "://" in (url_or_host or "") else (url_or_host or "").lower()
+    ).removeprefix("www.")
+    normalized_seller = normalize_identity_text(seller)
+    return bool(normalized_seller) and any(
+        normalized_seller == normalize_identity_text(name)
+        for name in PLATFORM_BRAND_NAMES.get(host, ())
+    )
+
+
 def source_type_for_url(url):
     """Classify the public origin, not the seller named inside its content."""
     host = (urlparse(url).hostname or "").lower()
@@ -958,6 +988,7 @@ def source_type_for_url(url):
         "tasnimnews.ir", "mehrnews.com", "irna.ir", "isna.ir",
         "khabaronline.ir", "bourse24.ir", "tahlilbazaar.com",
         "yjc.ir", "ilna.ir", "hamshahrionline.ir", "snn.ir",
+        "gostaresh.news", "eghtesadeirani.ir", "nabzebourse.com",
         "farsnews.com", "farsnews.ir", "iribnews.ir", "iribnews.com",
         "khabarfoori.com", "dolat.ir", "shahrekhabar.com", "asriran.com",
         "entekhab.ir", "donya-e-eqtesad.com", "eghtesadnews.com",
