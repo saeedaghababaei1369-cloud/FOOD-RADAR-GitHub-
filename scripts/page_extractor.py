@@ -550,7 +550,9 @@ def ensure_schema(con):
             currency TEXT,
             unit TEXT,
             source_url TEXT,
-            observed_at TEXT DEFAULT CURRENT_TIMESTAMP
+            observed_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            quality_status TEXT DEFAULT 'unreviewed',
+            quality_reason TEXT
         );
     """)
     evidence_columns = {row[1] for row in con.execute("PRAGMA table_info(price_evidence)")}
@@ -560,7 +562,106 @@ def ensure_schema(con):
     ):
         if name not in evidence_columns:
             con.execute(f"ALTER TABLE price_evidence ADD COLUMN {name} {definition}")
+    history_columns = {row[1] for row in con.execute("PRAGMA table_info(price_history)")}
+    for name, definition in (
+        ("quality_status", "TEXT DEFAULT 'unreviewed'"),
+        ("quality_reason", "TEXT"),
+    ):
+        if name not in history_columns:
+            con.execute(f"ALTER TABLE price_history ADD COLUMN {name} {definition}")
+    quarantine_legacy_price_evidence(con)
     con.commit()
+
+
+def _contains_product_term(text, term):
+    value = (text or "").casefold()
+    term = (term or "").casefold().strip()
+    if not term:
+        return False
+    if re.search(r"[a-z]", term):
+        return bool(re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", value, re.I))
+    return term in value
+
+
+def quarantine_legacy_price_evidence(con):
+    """Recheck old price rows against their local product and explicit unit evidence."""
+    rows = con.execute("""
+        SELECT id,url,product,amount,unit,raw_evidence,review_required,review_reasons
+        FROM price_evidence
+    """).fetchall()
+    for row in rows:
+        product_text = row[2] or ""
+        raw = digits(row[5] or "")
+        category_matches = []
+        for category, terms in PRODUCT_CATEGORIES.items():
+            hits = [term for term in terms if _contains_product_term(product_text, term)]
+            if hits:
+                category_matches.append((max(map(len, hits)), len(hits), category, terms))
+        reasons = []
+        if not category_matches:
+            reasons.append("legacy_product_category_unverified")
+            terms = []
+        else:
+            _, _, category, terms = max(category_matches, key=lambda item: (item[0], item[1]))
+            if not any(_contains_product_term(raw, term) for term in terms):
+                reasons.append("legacy_price_not_locally_linked_to_product")
+            if category == "sugar" and any(term in raw.casefold() for term in (
+                "شکر رژیمی", "قند رژیمی", "بدون شکر", "بدون قند",
+                "شیرین کننده", "شیرین‌کننده", "استویا", "sugar-free",
+                "sugar free", "stevia", "sweetener"
+            )):
+                reasons.append("sugar_substitute_not_commodity_sugar")
+
+        unit = row[4] or ""
+        if unit == "kg":
+            bag = re.search(r"(?:کیسه|گونی)\s*(50|25)\s*کیلویی|\b(50|25)\s*kg\s*(?:bag|bags|sack)\b", raw, re.I)
+            explicit_per_kg = re.search(
+                r"(?:هر\s*کیلو(?:گرم)?|کیلویی|/\s*kg\b|\bper\s+kg\b|\bper\s+kilogram\b)",
+                raw, re.I
+            )
+            if bag:
+                weight = bag.group(1) or bag.group(2)
+                corrected = f"{weight}kg_bag"
+                con.execute("UPDATE price_evidence SET unit=?,packaging=? WHERE id=?",
+                            (corrected, f"{weight}kg", row[0]))
+                con.execute("""
+                    UPDATE price_history SET unit=?
+                    WHERE source_url=? AND price=? AND unit='kg'
+                """, (corrected, row[1], row[3]))
+                unit = corrected
+            elif not explicit_per_kg:
+                reasons.append("legacy_unit_ambiguous_package_weight")
+        if reasons:
+            old_reasons = []
+            try:
+                old_reasons = json.loads(row[7] or "[]")
+            except (TypeError, json.JSONDecodeError):
+                old_reasons = []
+            merged = list(dict.fromkeys(old_reasons + reasons))
+            con.execute("""
+                UPDATE price_evidence SET review_required=1,review_reasons=?
+                WHERE id=?
+            """, (json.dumps(merged, ensure_ascii=False), row[0]))
+
+    history_rows = con.execute("""
+        SELECT id,source_url,price,unit FROM price_history
+    """).fetchall()
+    for history in history_rows:
+        matches = con.execute("""
+            SELECT review_required FROM price_evidence
+            WHERE url=? AND amount=? AND unit=?
+        """, (history[1], history[2], history[3])).fetchall()
+        if not matches or all(bool(item[0]) for item in matches):
+            con.execute("""
+                UPDATE price_history SET quality_status='needs_review',
+                    quality_reason='no_matching_trusted_product_price_evidence'
+                WHERE id=?
+            """, (history[0],))
+        else:
+            con.execute("""
+                UPDATE price_history SET quality_status='trusted',quality_reason=NULL
+                WHERE id=?
+            """, (history[0],))
 
 
 def source_type_for_url(url):
@@ -663,8 +764,8 @@ def store_fetch(con, url, status, result=None):
         # Keep questionable evidence auditable, but do not pollute trusted price history.
         if product and item.get("unit") and not item.get("review_required"):
             con.execute("""
-                INSERT INTO price_history(product,seller,price,currency,unit,source_url)
-                SELECT ?,?,?,?,?,?
+                INSERT INTO price_history(product,seller,price,currency,unit,source_url,quality_status)
+                SELECT ?,?,?,?,?,?,'trusted'
                 WHERE NOT EXISTS (
                     SELECT 1 FROM price_history
                     WHERE source_url=? AND product=? AND price=? AND currency=?
