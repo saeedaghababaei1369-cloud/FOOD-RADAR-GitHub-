@@ -671,6 +671,35 @@ class DatabaseTests(unittest.TestCase):
             self.assertTrue(robots_allowed("https://example.com/b", session))
             fetch.assert_called_once()
 
+    def test_robots_temporary_failure_is_distinguished_from_policy_block(self):
+        from unittest.mock import Mock, patch
+        import requests
+        temporary = requests.Session()
+        response = Mock(status_code=503)
+        response.raise_for_status.side_effect = requests.HTTPError("503 Service Unavailable")
+        with patch("scripts.page_extractor.public_http_url", return_value=True), \
+             patch("scripts.page_extractor.safe_get", return_value=response):
+            self.assertFalse(robots_allowed("https://temporary.example/item", temporary))
+        origin = ("https", "temporary.example")
+        self.assertEqual(
+            temporary._food_radar_robots_status[origin],
+            "robots_temporarily_unavailable"
+        )
+
+    def test_robots_forbidden_is_recorded_as_policy_block(self):
+        from unittest.mock import Mock, patch
+        import requests
+        session = requests.Session()
+        response = Mock(status_code=403)
+        with patch("scripts.page_extractor.public_http_url", return_value=True), \
+             patch("scripts.page_extractor.safe_get", return_value=response):
+            self.assertFalse(robots_allowed("https://blocked.example/item", session))
+        origin = ("https", "blocked.example")
+        self.assertEqual(
+            session._food_radar_robots_status[origin],
+            "robots_disallowed_http_403"
+        )
+
     def test_extracts_selectable_pdf_text(self):
         from unittest.mock import Mock, patch
         page = Mock()
