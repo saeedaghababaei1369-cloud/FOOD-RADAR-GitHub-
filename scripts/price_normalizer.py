@@ -70,90 +70,101 @@ def _amount(raw):
 
 
 def normalize_price_evidence(raw_text, product_terms=None):
-    """Return explicit price observations; optionally require local product context."""
-
+    """Return explicit price observations with product-local and unit-local context."""
     text = (raw_text or "").translate(DIGIT_MAP)
     results = []
     currency_tokens = sorted(CURRENCY, key=len, reverse=True)
     currency_re = "|".join(re.escape(x) for x in currency_tokens)
     patterns = [
-        re.compile(rf"(?P<currency>{currency_re})\s*(?P<amount>{AMOUNT})", re.I),
-        re.compile(rf"(?P<amount>{AMOUNT})\s*(?P<currency>{currency_re})", re.I),
+        re.compile(rf"(?P<currency>{currency_re})\\s*(?P<amount>{AMOUNT})", re.I),
+        re.compile(rf"(?P<amount>{AMOUNT})\\s*(?P<currency>{currency_re})", re.I),
     ]
-    for pattern in patterns:
-        for match in pattern.finditer(text):
-            amount = _amount(match.group("amount"))
-            token = match.group("currency")
-            currency = CURRENCY.get(token, CURRENCY.get(token.upper()))
-            if amount is None or amount <= 0 or not currency:
-                continue
-            start, end = match.span()
-            context_start = max(0, start - 160)
-            context_end = min(len(text), end + 55)
-            context = text[context_start:context_end]
-            evidence = text[max(0, start - 55):min(len(text), end + 55)].strip()
-            if any(term.casefold() in context.casefold() for term in EXCLUDED_PRODUCT_CONTEXTS):
-                continue
-            if product_terms:
-                folded = context.casefold()
-                matched_product = False
-                for term in product_terms:
-                    term = (term or "").casefold().strip()
-                    if not term:
-                        continue
-                    if re.search(r"[a-z]", term):
-                        matched_product = bool(re.search(
-                            rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])",
-                            folded, re.I
-                        ))
-                    else:
-                        matched_product = term in folded
-                    if matched_product:
-                        break
-                if not matched_product:
+    matches = sorted(
+        (match for pattern in patterns for match in pattern.finditer(text)),
+        key=lambda match: match.start()
+    )
+    previous_end = 0
+    for match in matches:
+        amount = _amount(match.group("amount"))
+        token = match.group("currency")
+        currency = CURRENCY.get(token, CURRENCY.get(token.upper()))
+        if amount is None or amount <= 0 or not currency:
+            continue
+        start, end = match.span()
+        # Associate this amount only with the product text after the prior price.
+        context_start = max(previous_end, start - 160)
+        context_end = min(len(text), end + 55)
+        context = text[context_start:context_end]
+        unit_start = max(previous_end, start - 55)
+        unit_context = text[unit_start:min(len(text), end + 55)].strip()
+        previous_end = max(previous_end, end)
+
+        folded_context = context.casefold()
+        if any(term.casefold() in folded_context for term in EXCLUDED_PRODUCT_CONTEXTS):
+            continue
+        if product_terms:
+            matched_product = False
+            for term in product_terms:
+                term = (term or "").casefold().strip()
+                if not term:
                     continue
+                if re.search(r"[a-z]", term):
+                    matched_product = bool(re.search(
+                        rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])",
+                        folded_context, re.I
+                    ))
+                else:
+                    matched_product = term in folded_context
+                if matched_product:
+                    break
+            if not matched_product:
+                continue
 
-            unit_candidates = []
-            for unit_pattern, unit_name in UNIT_PATTERNS:
-                for unit_match in re.finditer(unit_pattern, evidence, re.I):
-                    unit_candidates.append((abs(unit_match.start() - len(evidence) // 2), unit_name))
-            unit = min(unit_candidates, default=(None, None), key=lambda item: item[0])[1]
+        unit_candidates = []
+        for unit_pattern, unit_name in UNIT_PATTERNS:
+            for unit_match in re.finditer(unit_pattern, unit_context, re.I):
+                unit_candidates.append((
+                    min(abs(unit_match.start() - len(unit_context)),
+                        abs(len(unit_context) - unit_match.end())),
+                    unit_name
+                ))
+        unit = min(unit_candidates, default=(None, None), key=lambda item: item[0])[1]
 
-            packaging = None
-            pack_pattern = (
-                rf"(?:{PRODUCT_CONTAINER}\s*{PRODUCT_WEIGHT}|"
-                rf"{PRODUCT_WEIGHT}\s*{PRODUCT_CONTAINER}|{PRODUCT_WEIGHT})"
-            )
-            pack = re.search(pack_pattern, evidence, re.I)
-            if pack:
-                weight = next((group for group in pack.groups() if group and group.isdigit()), None)
-                if weight:
-                    packaging = f"{weight}kg"
-                    container = pack.group(0).lower()
-                    if unit is None:
-                        if int(weight) == 50 and re.search(r"کیسه|گونی|bag|sack", container, re.I):
-                            unit = "50kg_bag"
-                        elif int(weight) == 25 and re.search(r"کیسه|گونی|bag|sack", container, re.I):
-                            unit = "25kg_bag"
-                        else:
-                            unit = f"{weight}kg_pack"
+        packaging = None
+        pack_pattern = (
+            rf"(?:{PRODUCT_CONTAINER}\\s*{PRODUCT_WEIGHT}|"
+            rf"{PRODUCT_WEIGHT}\\s*{PRODUCT_CONTAINER}|{PRODUCT_WEIGHT})"
+        )
+        pack = re.search(pack_pattern, unit_context, re.I)
+        if pack:
+            weight = next((group for group in pack.groups() if group and group.isdigit()), None)
+            if weight:
+                packaging = f"{weight}kg"
+                container = pack.group(0).lower()
+                if unit is None:
+                    if int(weight) == 50 and re.search(r"کیسه|گونی|bag|sack", container, re.I):
+                        unit = "50kg_bag"
+                    elif int(weight) == 25 and re.search(r"کیسه|گونی|bag|sack", container, re.I):
+                        unit = "25kg_bag"
+                    else:
+                        unit = f"{weight}kg_pack"
 
-            review_reasons = []
-            if currency == "IRR_TOMAN" and unit == "kg" and amount <= 1000:
-                review_reasons.append("implausibly_low_toman_per_kg")
-            if unit is None:
-                review_reasons.append("missing_explicit_unit_or_packaging")
-            confidence = 0.92 if unit else 0.55
-            item = {
-                "amount": amount,
-                "currency": currency,
-                "unit": unit,
-                "packaging": packaging,
-                "raw_evidence": evidence,
-                "confidence": confidence,
-                "review_required": bool(review_reasons),
-                "review_reasons": review_reasons,
-            }
-            if item not in results:
-                results.append(item)
+        review_reasons = []
+        if currency == "IRR_TOMAN" and unit == "kg" and amount <= 1000:
+            review_reasons.append("implausibly_low_toman_per_kg")
+        if unit is None:
+            review_reasons.append("missing_explicit_unit_or_packaging")
+        confidence = 0.92 if unit else 0.55
+        item = {
+            "amount": amount,
+            "currency": currency,
+            "unit": unit,
+            "packaging": packaging,
+            "raw_evidence": context.strip(),
+            "confidence": confidence,
+            "review_required": bool(review_reasons),
+            "review_reasons": review_reasons,
+        }
+        if item not in results:
+            results.append(item)
     return results[:50]
