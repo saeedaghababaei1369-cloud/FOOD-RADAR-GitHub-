@@ -89,7 +89,7 @@ def normalize_price_evidence(raw_text, product_terms=None):
         gap = text[prior_end:match.start()] if prior_end else ""
         range_continuation = bool(
             prior_end and len(gap) <= 30
-            and re.search(r"(?:\bto\b|\bthrough\b|تا|الی)", gap, re.I)
+            and re.search(r"(?:\bto\b|\bthrough\b|تا|الی|به)", gap, re.I)
         )
         amount = _amount(match.group("amount"))
         token = match.group("currency")
