@@ -509,6 +509,8 @@ def ensure_schema(con):
             packaging TEXT,
             raw_evidence TEXT NOT NULL,
             confidence REAL,
+            review_required INTEGER DEFAULT 0,
+            review_reasons TEXT,
             observed_at TEXT DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(url, amount, currency, unit, packaging, raw_evidence)
         );
@@ -523,6 +525,13 @@ def ensure_schema(con):
             observed_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
     """)
+    evidence_columns = {row[1] for row in con.execute("PRAGMA table_info(price_evidence)")}
+    for name, definition in (
+        ("review_required", "INTEGER DEFAULT 0"),
+        ("review_reasons", "TEXT"),
+    ):
+        if name not in evidence_columns:
+            con.execute(f"ALTER TABLE price_evidence ADD COLUMN {name} {definition}")
     con.commit()
 
 
@@ -564,13 +573,17 @@ def store_fetch(con, url, status, result=None):
         seller = result.get("seller", "")
         con.execute("""
             INSERT OR IGNORE INTO price_evidence
-            (url,seller,product,amount,currency,unit,packaging,raw_evidence,confidence)
-            VALUES(?,?,?,?,?,?,?,?,?)
+            (url,seller,product,amount,currency,unit,packaging,raw_evidence,confidence,
+             review_required,review_reasons)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?)
         """, (
             final_url, seller, product, amount, currency, item.get("unit") or "",
-            item.get("packaging") or "", raw_evidence, item.get("confidence")
+            item.get("packaging") or "", raw_evidence, item.get("confidence"),
+            int(bool(item.get("review_required"))),
+            json.dumps(item.get("review_reasons", []), ensure_ascii=False)
         ))
-        if product and item.get("unit"):
+        # Keep questionable evidence auditable, but do not pollute trusted price history.
+        if product and item.get("unit") and not item.get("review_required"):
             con.execute("""
                 INSERT INTO price_history(product,seller,price,currency,unit,source_url)
                 SELECT ?,?,?,?,?,?
