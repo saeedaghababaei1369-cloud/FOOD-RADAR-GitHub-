@@ -28,6 +28,7 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Smoke-test inactive mode without network access
         run: |
+          mkdir -p data
           python scripts/search_engine_v2.py
           python scripts/page_extractor.py
           python scripts/search_engine.py
