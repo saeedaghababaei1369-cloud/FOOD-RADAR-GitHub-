@@ -24,38 +24,8 @@ TRACKING_KEYS = {
     "ref_src"
 }
 
-PRODUCT_CATEGORIES = {
-    "sugar": ["شکر", "قند", "شکر خام", "شکر سفید", "شکر تصفیه", "شکر برزیلی", "نیشکر", "قند و شکر", "sugar", "raw sugar", "refined sugar", "white sugar", "cane sugar", "brown sugar", "sucrose", "icumsa", "icumsa 45", "icumsa45", "vhp", "vvhp", "crystal sugar", "açúcar", "acucar", "azúcar", "sucre", "سكر", "السكر", "şeker", "seker", "сахар"],
-    "rice": ["برنج", "برنج ایرانی", "برنج پاکستانی", "برنج هندی", "rice", "basmati", "paddy"],
-    "vegetable_oil": ["روغن خوراکی", "روغن آفتابگردان", "روغن سویا", "روغن پالم", "روغن مایع", "روغن سرخ کردنی", "vegetable oil", "sunflower oil", "soybean oil", "palm oil", "canola oil", "edible oil"],
-    "tea": ["چای", "چای سیاه", "چای سبز", "چای خارجی", "چای ایرانی", "tea", "black tea", "green tea", "loose leaf tea", "ctc tea", "orthodox tea", "tea bags"],
-    "lentils": ["عدس", "lentil", "lentils"],
-    "beans": ["لوبیا", "لوبیا چیتی", "لوبیا قرمز", "لوبیا سفید", "beans", "kidney beans", "pinto beans"],
-    "chickpeas": ["نخود", "chickpea", "chickpeas"],
-    "split_peas": ["لپه", "نخود فرنگی خشک", "لپه آذرشهری", "split peas", "yellow split peas", "dried peas"],
-    "pasta": ["ماکارونی", "پاستا", "اسپاگتی", "رشته فرنگی", "macaroni", "pasta", "spaghetti", "vermicelli"],
-    "tomato_paste": ["رب گوجه", "رب گوجه فرنگی", "رب اسپتیک", "رب فله", "tomato paste", "tomato concentrate"],
-    "canned_tuna": ["تن ماهی", "کنسرو ماهی تن", "تن کنسروی", "canned tuna", "tuna can", "canned fish"],
-    "canned_food": ["کنسرو", "کنسرو لوبیا", "کنسرو ذرت", "کنسرو نخودفرنگی", "کنسرو خوراک", "canned food", "canned beans", "canned corn", "canned vegetables"],
-    "salt": ["نمک خوراکی", "نمک تصفیه", "نمک یددار", "نمک صنعتی خوراکی", "table salt", "iodized salt", "edible salt"],
-    "spices": ["ادویه", "زردچوبه", "فلفل سیاه", "فلفل قرمز", "دارچین", "زیره", "هل", "پودر سیر", "spices", "turmeric", "black pepper", "cinnamon", "cumin", "cardamom"],
-    "saffron": ["زعفران", "زعفران نگین", "زعفران پوشال", "saffron"],
-    "dates": ["خرما", "خرمای خشک", "خرمای مضافتی بسته بندی", "خرمای کبکاب", "dates", "dried dates"],
-    "raisins": ["کشمش", "کشمش سبز", "کشمش پلویی", "raisins", "sultanas"],
-    "dried_fruits": ["میوه خشک", "برگه زردآلو", "قیسی", "آلو خشک", "آلو بخارا", "dried fruit", "dried apricot", "prunes"],
-    "nuts": ["آجیل", "مغز بادام", "مغز پسته", "مغز گردو", "فندق", "بادام زمینی", "nuts", "almonds", "pistachios", "walnuts", "hazelnuts", "peanuts"],
-    "biscuits": ["بیسکویت", "بیسکوئیت", "بیسکویت عمده", "biscuits", "cookies", "crackers"],
-    "wafers": ["ویفر", "ویفر شکلاتی", "wafer", "wafers"],
-    "chocolate": ["شکلات", "شکلات تخته ای", "شکلات پذیرایی", "chocolate", "chocolate bars"],
-    "confectionery": ["آبنبات", "آبنباتی", "تافی", "آدامس", "شیرینی بسته بندی", "candy", "toffee", "chewing gum", "confectionery"],
-    "jam": ["مربا", "مربای هویج", "مربای آلبالو", "jam", "fruit preserves"],
-    "honey": ["عسل", "عسل بسته بندی", "honey"],
-    "pickles": ["ترشی", "ترشیجات", "خیارشور", "شور مخلوط", "pickles", "pickled vegetables"],
-    "sauces": ["سس", "سس کچاپ", "سس مایونز", "سس خردل", "ketchup", "mayonnaise", "mustard", "sauce", "sauces"],
-    "vinegar": ["سرکه", "سرکه سفید", "سرکه سیب", "vinegar", "apple cider vinegar"],
-    "coffee": ["قهوه", "قهوه فوری", "نسکافه", "قهوه سبز", "coffee", "instant coffee", "soluble coffee"],
-    "starch": ["نشاسته", "نشاسته ذرت", "نشاسته خوراکی", "corn starch", "cornstarch", "food starch", "starch"],
-}
+from scripts.market_taxonomy import PRODUCT_CATEGORIES
+
 PRODUCT_TERMS = list(dict.fromkeys(
     term for terms in PRODUCT_CATEGORIES.values() for term in terms
 ))
