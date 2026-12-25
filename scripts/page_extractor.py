@@ -222,6 +222,7 @@ def robots_allowed(url, session):
         return cached.can_fetch(USER_AGENT, url)
 
     robots_url = f"{parsed.scheme}://{parsed.netloc}/robots.txt"
+    response = None
     try:
         response = safe_get(robots_url, session)
         if response.status_code in (401, 403):
@@ -239,6 +240,9 @@ def robots_allowed(url, session):
     except (requests.RequestException, ValueError):
         cache[origin] = False
         return False
+    finally:
+        if response is not None:
+            response.close()
 
 
 
