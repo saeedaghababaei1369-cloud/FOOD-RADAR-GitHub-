@@ -14,10 +14,9 @@ from scripts.search_engine_v2 import (
 )
 
 
-
+class ProductActivationTests(unittest.TestCase):
     def test_product_activation_defaults_to_closed_and_rejects_unknown_ids(self):
         import json
-        import tempfile
         from scripts.product_config import load_active_products
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "active_products.json"
@@ -30,6 +29,12 @@ from scripts.search_engine_v2 import (
             path.write_text(json.dumps({"enabled": True, "active_products": ["not_a_real_product"]}), encoding="utf-8")
             with self.assertRaises(ValueError):
                 load_active_products(path)
+
+    def test_search_engine_run_makes_no_network_call_without_active_products(self):
+        import scripts.search_engine_v2 as engine
+        with patch.object(engine, "load_active_products", return_value=set()), \\
+             patch.dict(engine.ACTIVE_ENGINES, {"blocked": Mock(side_effect=AssertionError("network called"))}):
+            self.assertIsNone(engine.run(["فروش عمده شکر"]))
 
 class DatabaseTests(unittest.TestCase):
     def test_schema_and_save(self):
