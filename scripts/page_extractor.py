@@ -97,8 +97,8 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
     host = (urlparse(page_url).hostname or "").lower() if page_url else ""
     if host.endswith(".ir"):
         local_evidence.append("iranian_country_domain")
-    if re.search(r"(?:\\+?98|0098)[\\s()\\-]*9?\\d", clean) or any(
-        re.search(r"(?:\\+?98|0098)", phone) for phone in phones_from_links
+    if re.search(r"(?:\+?98|0098)[\s()\-]*9?\d", clean) or any(
+        re.search(r"(?:\+?98|0098)", phone) for phone in phones_from_links
     ):
         local_evidence.append("iranian_phone_number")
     if re.search(r"(?:آدرس|نشانی|دفتر مرکزی|کارخانه در|واقع در).{0,60}(?:ایران|تهران|اصفهان|تبریز|مشهد|شیراز|کرج|اهواز|اراک|قم|یزد|قزوین|بندرعباس|رشت)", clean):
@@ -156,11 +156,16 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
             signals["price_review_reasons"].append(
                 "very_low_toman_per_kg_requires_manual_validation"
             )
+    primary_roles = {"manufacturer", "importer", "distributor", "wholesaler"}
+    signals["primary_supply_chain_candidate"] = bool(
+        signals["iran_local_presence"] and primary_roles.intersection(supplier_roles)
+    )
     signals["commercial_offer_without_public_price"] = bool(
         signals["price_missing"] and (
             signals["bulk_or_tonnage_claim"]
             or signals["factory_or_direct_claim"]
             or signals["price_on_contact_claim"]
+            or primary_roles.intersection(supplier_roles)
         )
     )
     signals["factory_lead_without_public_price"] = bool(
