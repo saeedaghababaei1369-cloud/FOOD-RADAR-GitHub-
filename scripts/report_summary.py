@@ -226,10 +226,15 @@ def main():
                     FROM price_history GROUP BY quality_status
                 """)
             }
+        history_quality_fields = (
+            "quality_status,quality_reason"
+            if {"quality_status", "quality_reason"}.issubset(history_columns)
+            else "NULL AS quality_status,NULL AS quality_reason"
+        )
         latest_price_observations = [
-            dict(row) for row in con.execute("""
+            dict(row) for row in con.execute(f"""
                 SELECT product,seller,price,currency,unit,source_url,observed_at,
-                       quality_status,quality_reason
+                       {history_quality_fields}
                 FROM price_history ORDER BY observed_at DESC LIMIT 30
             """)
         ]
