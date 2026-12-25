@@ -58,7 +58,7 @@ def detect_product_category(text):
     return max(matches)[1] if matches else None
 
 
-def select_daily_queries(queries, day=None, daily_limit=34):
+def select_daily_queries(queries, day=None, daily_limit=50):
     """Select a rotating, category-balanced daily batch to bound network usage."""
     unique = list(dict.fromkeys(q.strip() for q in queries if q and q.strip()))
     if len(unique) <= daily_limit:
