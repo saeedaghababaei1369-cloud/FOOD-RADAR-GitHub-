@@ -673,8 +673,9 @@ class DatabaseTests(unittest.TestCase):
             if line.strip() and not line.lstrip().startswith("#")
         ]
         selected = select_daily_queries(queries, day=date(2026, 12, 25))
-        self.assertLessEqual(len(selected), 50)
-        self.assertGreater(len(selected), 34)
+        from scripts.search_engine_v2 import PRODUCT_CATEGORIES
+        self.assertEqual(len(selected), len(PRODUCT_CATEGORIES))
+        self.assertGreater(len(selected), 50)
 
 
 class FactoryRFQSignalTests(unittest.TestCase):
