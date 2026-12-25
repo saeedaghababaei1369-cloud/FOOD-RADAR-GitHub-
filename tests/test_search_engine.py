@@ -326,6 +326,11 @@ class DatabaseTests(unittest.TestCase):
         self.assertIn("eggs", MARKET_CHANNELS["food_distribution_core"]["products"])
         self.assertIn("soft_drinks", MARKET_CHANNELS["food_distribution_core"]["products"])
         self.assertIn("household_cleaning", MARKET_CHANNELS)
+        self.assertIn("personal_care_cosmetics", MARKET_CHANNELS)
+        self.assertNotEqual(
+            MARKET_CHANNELS["household_cleaning"]["label_fa"],
+            MARKET_CHANNELS["personal_care_cosmetics"]["label_fa"]
+        )
         self.assertNotEqual(
             MARKET_CHANNELS["household_cleaning"]["label_fa"],
             "لوازم آرایشی و بهداشتی"
