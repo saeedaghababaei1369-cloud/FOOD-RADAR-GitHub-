@@ -1,3 +1,4 @@
+import os
 import sqlite3
 import time
 from datetime import datetime, timezone
@@ -394,6 +395,8 @@ def connect():
         ("supplier_profile_reason", "TEXT")
     ):
         _ensure_column(con, "search_results", column, definition)
+    for column, definition in (("run_id", "TEXT"), ("run_attempt", "TEXT")):
+        _ensure_column(con, "search_runs", column, definition)
     for column, definition in (
         ("query", "TEXT"), ("source", "TEXT"),
         ("results_count", "INTEGER DEFAULT 0"),
@@ -765,13 +768,15 @@ def record_run(query, engine, received, new, error, elapsed):
     con = connect()
     try:
         con.execute("""
-            INSERT INTO search_runs(query,source,results_count,notes)
-            VALUES(?,?,?,?)
+            INSERT INTO search_runs(query,source,results_count,notes,run_id,run_attempt)
+            VALUES(?,?,?,?,?,?)
         """, (
             query, engine, received,
             f"received={received}; new_unique_urls={new}; "
             f"errors={1 if error else 0}; seconds={elapsed:.1f}; "
-            f"error_detail={error[:300] if error else ''}"
+            f"error_detail={error[:300] if error else ''}",
+            os.environ.get("GITHUB_RUN_ID", "local"),
+            os.environ.get("GITHUB_RUN_ATTEMPT", "1")
         ))
         con.commit()
     finally:
