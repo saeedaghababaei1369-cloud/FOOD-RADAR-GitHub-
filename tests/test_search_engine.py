@@ -4,7 +4,7 @@ from pathlib import Path
 
 from scripts.database import initialize
 from bs4 import BeautifulSoup
-from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch, extract_commercial_terms, robots_allowed, extract_pdf_text, ocr_image_text)
+from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch, extract_commercial_terms, robots_allowed, extract_pdf_text, ocr_image_text, extract_commercial_signals, _image_candidates)
 from scripts.search_engine_v2 import (
     ACTIVE_ENGINES, canonical, save, score_result, classify_result, detect_product_category, bing_html, select_daily_queries, connect
 )
@@ -413,6 +413,40 @@ class DatabaseTests(unittest.TestCase):
             text = ocr_image_text(data.getvalue())
         self.assertIn("USD 520", text)
         fake.image_to_string.assert_called_once()
+
+    def test_commercial_signals_keep_unpriced_bulk_listing(self):
+        signals = extract_commercial_signals(
+            "فروش شکر تناژ بالا زیر قیمت کارخانه جهت استعلام تماس بگیرید", []
+        )
+        self.assertTrue(signals["bulk_or_tonnage_claim"])
+        self.assertTrue(signals["factory_or_direct_claim"])
+        self.assertTrue(signals["price_on_contact_claim"])
+        self.assertTrue(signals["commercial_offer_without_public_price"])
+        self.assertTrue(signals["price_missing"])
+
+    def test_placeholder_toman_price_is_flagged_not_discarded(self):
+        signals = extract_commercial_signals(
+            "شکر کیلویی ۱۰۰۰ تومان", [{
+                "amount": 1000, "currency": "IRR_TOMAN", "unit": "kg"
+            }]
+        )
+        self.assertTrue(signals["price_placeholder_or_outlier_review"])
+        self.assertIn(
+            "very_low_toman_per_kg_requires_manual_validation",
+            signals["price_review_reasons"]
+        )
+        self.assertFalse(signals["price_missing"])
+
+    def test_image_candidates_prioritize_sugar_sack_and_skip_tracking(self):
+        soup = BeautifulSoup("""
+          <img src="/assets/pixel.gif" alt="tracking pixel" width="1" height="1">
+          <img src="/media/warehouse-sugar-sacks.jpg" alt="گونی شکر کارخانه">
+          <img src="/media/truck.jpg" alt="تریلی بار شکر">
+        """, "html.parser")
+        candidates = _image_candidates(soup, "https://example.com/listing/1")
+        self.assertEqual(len(candidates), 2)
+        self.assertIn("warehouse-sugar-sacks", candidates[0]["url"])
+
 
 if __name__ == "__main__":
     unittest.main()
