@@ -992,6 +992,7 @@ def run(queries):
         reclassified = reclassify_known_non_supplier_results(con)
         if reclassified:
             print(f"بازطبقه‌بندی منابع خبری و تجمیع‌گر قیمت: {reclassified} مورد")
+            con.commit()
         today = datetime.now(timezone.utc).date().isoformat()
         executed_queries = {
             row[0] for row in con.execute("""
