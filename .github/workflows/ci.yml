@@ -26,12 +26,3 @@ jobs:
         run: python -m compileall -q scripts tests
       - name: Run offline tests
         run: python -m unittest discover -s tests -v
-      - name: Probe public search providers
-        if: github.event_name == 'workflow_dispatch' && hashFiles('data/active_products.json') != ''
-        run: |
-          if jq -e '.enabled == true and (.active_products | type == "array") and (.active_products | length > 0)' data/active_products.json >/dev/null 2>&1; then
-            python scripts/provider_diagnostics.py
-          else
-            echo 'No products activated; provider diagnostics skipped without network access.'
-          fi
-        continue-on-error: true
