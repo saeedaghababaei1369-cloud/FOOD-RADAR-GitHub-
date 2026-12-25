@@ -112,13 +112,45 @@ def robots_allowed(url, session):
 
 
 
-def extract_pdf_text(content, max_pages=100):
-    """Extract selectable text from a public PDF; scanned PDFs need OCR."""
+def ocr_image_text(content, language="eng+fas+por+ara", max_side=2400):
+    """OCR a public image with bounded dimensions; requires local Tesseract."""
+    from PIL import Image, ImageOps
+    import pytesseract
+    image = Image.open(BytesIO(content))
+    image = ImageOps.exif_transpose(image).convert("L")
+    image.thumbnail((max_side, max_side))
+    return pytesseract.image_to_string(
+        image, lang=language, config="--oem 1 --psm 6"
+    ).strip()
+
+
+def _pil_png_bytes(image):
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def extract_pdf_text(content, max_pages=100, max_ocr_pages=20):
+    """Extract selectable PDF text and OCR otherwise-empty pages, up to a safe cap."""
     from pypdf import PdfReader
     reader = PdfReader(BytesIO(content), strict=False)
-    return "\n".join(
-        page.extract_text() or "" for page in reader.pages[:max_pages]
-    )
+    output = []
+    scanned_pages = 0
+    for index, page in enumerate(reader.pages[:max_pages]):
+        text = (page.extract_text() or "").strip()
+        if not text and scanned_pages < max_ocr_pages:
+            scanned_pages += 1
+            try:
+                import pypdfium2 as pdfium
+                document = pdfium.PdfDocument(content)
+                bitmap = document[index].render(scale=1.5, rev_byteorder=True)
+                text = ocr_image_text(_pil_png_bytes(bitmap.to_pil()))
+                document.close()
+            except ImportError as exc:
+                raise RuntimeError("pdf_ocr_dependency_unavailable") from exc
+        output.append(text)
+    return "\n".join(output)
+
 
 def extract_structured_data(soup):
     """Read public Product, Offer and Organization facts from JSON-LD markup."""
@@ -366,29 +398,37 @@ def extract_page(url, session):
         return None, "redirect_target_robots_disallowed"
     content_type = response.headers.get("Content-Type", "").lower()
     is_pdf = "application/pdf" in content_type or final_url.lower().endswith(".pdf")
+    is_image = content_type.startswith("image/")
+    structured = {"products": [], "sellers": [], "offers": []}
+    seller = ""
+
     if is_pdf:
         try:
             page_text = extract_pdf_text(response.content)
+        except RuntimeError as exc:
+            if "pdf_ocr_dependency_unavailable" in str(exc):
+                return None, "pdf_scanned_ocr_unavailable"
+            return None, f"pdf_parse_error_{type(exc).__name__}"
         except Exception as exc:
             return None, f"pdf_parse_error_{type(exc).__name__}"
         if not page_text.strip():
-            return None, "pdf_scanned_or_empty_ocr_required"
+            return None, "pdf_scanned_or_empty_ocr"
         title = urlparse(final_url).path.rsplit("/", 1)[-1] or "public_pdf"
-        seller = ""
-        structured = {"products": [], "sellers": [], "offers": []}
-    else:
-        if content_type.startswith("image/"):
-            return None, "image_ocr_required"
-        if content_type.startswith(("audio/", "video/")):
-            return None, "media_transcription_required"
-        if "text/html" not in content_type:
-            return None, "not_html_or_pdf"
-
+    elif is_image:
+        try:
+            page_text = ocr_image_text(response.content)
+        except Exception as exc:
+            return None, f"image_ocr_error_{type(exc).__name__}"
+        if not page_text.strip():
+            return None, "image_ocr_no_text"
+        title = urlparse(final_url).path.rsplit("/", 1)[-1] or "public_image"
+    elif content_type.startswith(("audio/", "video/")):
+        return None, "media_transcription_required"
+    elif "text/html" in content_type:
         response.encoding = response.apparent_encoding
         soup = BeautifulSoup(response.text, "html.parser")
         title = soup.title.get_text(" ", strip=True) if soup.title else ""
         structured = extract_structured_data(soup)
-
         site_name = ""
         for selector in (
             'meta[property="og:site_name"]',
@@ -401,13 +441,13 @@ def extract_page(url, session):
                 if site_name:
                     break
         seller = structured["sellers"][0] if structured["sellers"] else site_name
-
         for tag in soup(["script", "style", "noscript", "svg"]):
             tag.decompose()
         page_text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
+    else:
+        return None, "not_html_pdf_or_image"
 
     clean = digits(page_text)
-
     price_pattern = (
         r"\d[\d٬,.\s]{2,}\s*(?:تومان|تومن|ریال|دلار|USD|IRR)"
         r"(?:\s*(?:هر\s*)?(?:کیلو|کیلوگرم|تن|کارتن))?"
