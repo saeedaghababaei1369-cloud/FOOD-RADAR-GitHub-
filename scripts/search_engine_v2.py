@@ -144,6 +144,19 @@ def select_daily_queries(queries, day=None, daily_limit=None):
         )
     return list(dict.fromkeys(selected))[:daily_limit]
 
+NEWS_PUBLISHER_DOMAINS = (
+    "ilna.ir", "irna.ir", "isna.ir", "snn.ir", "farsnews.com",
+    "farsnews.ir", "tasnimnews.com", "tasnimnews.ir", "mehrnews.com",
+    "yjc.ir", "khabaronline.ir", "tejaratnews.com", "hamshahrionline.ir",
+    "iribnews.ir", "iribnews.com", "khabarfoori.com", "dolat.ir",
+    "shahrekhabar.com", "asriran.com", "entekhab.ir", "donya-e-eqtesad.com",
+    "eghtesadnews.com", "eghtesadonline.com", "eghtesad24.com",
+    "ana.ir", "sharghdaily.com", "fararu.com", "tabnak.ir",
+    "aftabnews.ir", "fardanews.com", "jamejamonline.ir"
+)
+RESEARCH_PUBLISHER_DOMAINS = ("ensani.ir", "sid.ir", "noormags.ir")
+
+
 TRADE_TERMS = [
     "فروش", "خرید", "قیمت", "عمده", "تناژ", "هر تن", "تن در",
     "کیلو", "بارگیری", "انبار", "کارخانه", "واردات", "تامین",
@@ -343,6 +356,10 @@ def classify_result(title, snippet, url, score, expected_category=None):
     domain = (urlparse(url).hostname or "").lower()
     if domain == "news.google.com" and products:
         return "review", "news_aggregator_requires_original_source"
+    if any(domain == item or domain.endswith("." + item) for item in NEWS_PUBLISHER_DOMAINS):
+        return "review", "news_publisher_not_supplier"
+    if any(domain == item or domain.endswith("." + item) for item in RESEARCH_PUBLISHER_DOMAINS):
+        return "review", "research_publisher_not_supplier"
     if domain == "alanchand.com" or domain.endswith(".alanchand.com"):
         return "review", "price_aggregator_not_supplier"
     if products and logistics and not direct_trade:
