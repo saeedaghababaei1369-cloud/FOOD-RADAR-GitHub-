@@ -6,6 +6,7 @@ import re
 import socket
 import sqlite3
 import time
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 from urllib.robotparser import RobotFileParser
@@ -68,6 +69,58 @@ GLOBAL_PRICE_REFERENCE_TERMS = (
 )
 
 
+def jalali_to_gregorian_date(year, month, day):
+    year += 1595
+    days = (
+        -355668 + (365 * year) + ((year // 33) * 8)
+        + (((year % 33) + 3) // 4) + day
+    )
+    days += (month - 1) * 31 if month < 7 else ((month - 7) * 30) + 186
+    gy = 400 * (days // 146097)
+    days %= 146097
+    if days > 36524:
+        gy += 100 * ((days - 1) // 36524)
+        days = (days - 1) % 36524
+        if days >= 365:
+            days += 1
+    gy += 4 * (days // 1461)
+    days %= 1461
+    if days > 365:
+        gy += (days - 1) // 365
+        days = (days - 1) % 365
+    gd = days + 1
+    leap = (gy % 4 == 0 and gy % 100 != 0) or gy % 400 == 0
+    month_days = [0, 31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    gm = 1
+    while gm <= 12 and gd > month_days[gm]:
+        gd -= month_days[gm]
+        gm += 1
+    return date(gy, gm, gd)
+
+
+def is_stale_price_reference(text, now=None, max_age_days=90):
+    value = digits(text or "")
+    today = now or datetime.now(timezone.utc).date()
+    cutoff = today - timedelta(days=max_age_days)
+    date_patterns = (
+        (r"(?<!\\d)(13\\d{2}|14\\d{2})[/-](\\d{1,2})[/-](\\d{1,2})(?!\\d)", True),
+        (r"(?<!\\d)(20\\d{2})[-/](\\d{1,2})[-/](\\d{1,2})(?!\\d)", False),
+    )
+    for pattern, jalali in date_patterns:
+        for match in re.finditer(pattern, value):
+            try:
+                year, month, day = map(int, match.groups())
+                observed = (
+                    jalali_to_gregorian_date(year, month, day)
+                    if jalali else date(year, month, day)
+                )
+            except (ValueError, OverflowError):
+                continue
+            if observed < cutoff:
+                return True
+    return False
+
+
 def is_global_price_reference(text):
     value = (text or "").casefold()
     return any(term.casefold() in value for term in GLOBAL_PRICE_REFERENCE_TERMS)
@@ -92,6 +145,8 @@ def apply_price_evidence_quality_rules(prices, commercial_signals):
             reasons.append("source_is_not_supplier")
         if is_global_price_reference(item.get("raw_evidence")):
             reasons.append("global_or_historical_market_reference")
+        if is_stale_price_reference(item.get("raw_evidence")):
+            reasons.append("stale_price_reference_older_than_90_days")
         reasons = list(dict.fromkeys(reasons))
         item["review_reasons"] = reasons
         item["review_required"] = bool(reasons)
@@ -255,6 +310,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
             and iran_local_presence
             and not source_is_not_supplier
             and not is_global_price_reference(item.get("raw_evidence"))
+            and not is_stale_price_reference(item.get("raw_evidence"))
         ]),
         "price_placeholder_or_outlier_review": False,
         "price_review_reasons": [],
@@ -810,6 +866,8 @@ def quarantine_legacy_price_evidence(con):
             reasons.append("legacy_non_toman_price_not_domestic_comparable")
         if is_global_price_reference(raw):
             reasons.append("legacy_global_or_historical_market_reference")
+        if is_stale_price_reference(raw):
+            reasons.append("legacy_stale_price_reference")
         source_kind = source_type_for_url(row[1])
         if source_kind in ("news_publisher", "research_publisher", "price_aggregator"):
             reasons.append("legacy_source_is_not_supplier")
