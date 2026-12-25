@@ -79,6 +79,52 @@ class DatabaseTests(unittest.TestCase):
             "research_publisher"
         )
 
+    def test_legacy_price_history_is_quarantined_or_corrected(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            con = sqlite3.connect(Path(tmp) / "radar.db")
+            page_extractor.ensure_schema(con)
+            con.execute("""
+                INSERT INTO price_evidence
+                (url,seller,product,amount,currency,unit,raw_evidence,confidence,review_required)
+                VALUES(?,?,?,?,?,?,?,?,0)
+            """, (
+                "https://shop.example/sugar", "Shop", "شکر دانه ریز",
+                7110000, "IRR_TOMAN", "kg",
+                "گلوکز زرنام گالن ۴۵ کیلوگرمی ۷,۱۱۰,۰۰۰ تومان", 0.92
+            ))
+            con.execute("""
+                INSERT INTO price_history(product,seller,price,currency,unit,source_url)
+                VALUES(?,?,?,?,?,?)
+            """, ("شکر دانه ریز", "Shop", 7110000, "IRR_TOMAN", "kg",
+                  "https://shop.example/sugar"))
+            con.execute("""
+                INSERT INTO price_evidence
+                (url,seller,product,amount,currency,unit,raw_evidence,confidence,review_required)
+                VALUES(?,?,?,?,?,?,?,?,0)
+            """, (
+                "https://shop.example/sugar", "Shop", "شکر دانه ریز",
+                8850000, "IRR_TOMAN", "kg",
+                "پودر شکر کیسه ۵۰ کیلویی ۸,۸۵۰,۰۰۰ تومان", 0.92
+            ))
+            con.execute("""
+                INSERT INTO price_history(product,seller,price,currency,unit,source_url)
+                VALUES(?,?,?,?,?,?)
+            """, ("شکر دانه ریز", "Shop", 8850000, "IRR_TOMAN", "kg",
+                  "https://shop.example/sugar"))
+            page_extractor.quarantine_legacy_price_evidence(con)
+            rows = con.execute("""
+                SELECT amount,unit,review_required FROM price_evidence ORDER BY amount
+            """).fetchall()
+            self.assertEqual(rows[0], (7110000.0, "kg", 1))
+            self.assertEqual(rows[1], (8850000.0, "50kg_bag", 0))
+            history = con.execute("""
+                SELECT price,unit,quality_status FROM price_history ORDER BY price
+            """).fetchall()
+            self.assertEqual(history[0], (7110000.0, "kg", "needs_review"))
+            self.assertEqual(history[1], (8850000.0, "50kg_bag", "trusted"))
+            con.close()
+
     def test_schema_and_save(self):
         with tempfile.TemporaryDirectory() as tmp:
             db_path = Path(tmp) / "nested" / "radar.db"
