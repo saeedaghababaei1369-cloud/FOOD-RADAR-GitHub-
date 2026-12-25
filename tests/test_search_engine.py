@@ -424,9 +424,13 @@ class DatabaseTests(unittest.TestCase):
         )
         self.assertTrue(signals["bulk_or_tonnage_claim"])
         self.assertTrue(signals["factory_or_direct_claim"])
+        self.assertTrue(signals["factory_lead_without_public_price"])
+        self.assertTrue(signals["quote_required"])
         self.assertTrue(signals["price_on_contact_claim"])
         self.assertTrue(signals["commercial_offer_without_public_price"])
         self.assertTrue(signals["price_missing"])
+        self.assertTrue(signals["rfq_link_available"])
+        self.assertTrue(signals["public_contact_available"])
 
     def test_placeholder_toman_price_is_flagged_not_discarded(self):
         signals = extract_commercial_signals(
