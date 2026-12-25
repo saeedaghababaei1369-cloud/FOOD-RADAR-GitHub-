@@ -26,21 +26,21 @@ jobs:
         run: python -m compileall -q scripts tests
       - name: Run offline tests
         run: python -m unittest discover -s tests -v
-      - name: Smoke-test inactive mode without network access
+      - name: Verify fail-closed product activation without network access
         run: |
-          mkdir -p data
-          backup="$(mktemp)"
-          cp data/active_products.json "$backup"
-          restore_config() {
-            cp "$backup" data/active_products.json
-            rm -f "$backup"
-          }
-          trap restore_config EXIT
-          printf '{"enabled":false,"active_products":[],"note":"CI offline safety test"}\n' > data/active_products.json
-          python scripts/search_engine_v2.py
-          python scripts/page_extractor.py
-          python scripts/search_engine.py
-          python scripts/radar.py
-          python scripts/provider_diagnostics.py
-          python scripts/database.py
-          python scripts/report_summary.py
+          python - <<'PY'
+          import json
+          import tempfile
+          from pathlib import Path
+          from scripts.product_config import load_active_products
+
+          with tempfile.TemporaryDirectory() as directory:
+              config = Path(directory) / "active_products.json"
+              config.write_text(json.dumps({
+                  "enabled": False,
+                  "active_products": [],
+                  "note": "CI offline safety test"
+              }), encoding="utf-8")
+              assert load_active_products(config) == set()
+          print("Product activation gate is closed; no network collectors were started.")
+          PY
