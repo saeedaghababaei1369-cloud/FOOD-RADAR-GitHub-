@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import sqlite3
 from collections import defaultdict
@@ -16,11 +17,23 @@ def main():
     total = con.execute("SELECT COUNT(*) FROM search_results").fetchone()[0]
     run_total = con.execute("SELECT COUNT(*) FROM search_runs").fetchone()[0]
     source_total = con.execute("SELECT COUNT(*) FROM result_sources").fetchone()[0]
+    current_run_id = os.environ.get("GITHUB_RUN_ID", "local")
+    current_run_attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "1")
+    run_columns = {row[1] for row in con.execute("PRAGMA table_info(search_runs)")}
+    has_run_identity = {"run_id", "run_attempt"}.issubset(run_columns)
     engines = defaultdict(lambda: {"runs": 0, "received": 0, "new_urls": 0, "errors": 0})
-    for row in con.execute("""
-        SELECT source, results_count, notes
-        FROM search_runs ORDER BY id DESC
-    """):
+    if has_run_identity:
+        run_rows = con.execute("""
+            SELECT source, results_count, notes
+            FROM search_runs WHERE run_id=? AND run_attempt=?
+            ORDER BY id DESC
+        """, (current_run_id, current_run_attempt))
+    else:
+        run_rows = con.execute("""
+            SELECT source, results_count, notes
+            FROM search_runs ORDER BY id DESC LIMIT 18
+        """)
+    for row in run_rows:
         name = row["source"] or "unknown"
         item = engines[name]
         item["runs"] += 1
@@ -154,6 +167,9 @@ def main():
     ).fetchone()[0]
     report = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "workflow_run_id": current_run_id,
+        "workflow_run_attempt": current_run_attempt,
+        "engine_metrics_scope": "this_workflow_run" if has_run_identity else "latest_18_search_runs_fallback",
         "database": str(DB.name),
         "search_results_total": total,
         "search_runs_total": run_total,
