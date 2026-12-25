@@ -25,7 +25,7 @@ TRACKING_KEYS = {
 }
 
 try:
-    from scripts.market_taxonomy import PRODUCT_CATEGORIES, COMPETITIVE_DISTRIBUTION_SIGNALS
+    from scripts.market_taxonomy import PRODUCT_CATEGORIES, PRODUCT_CHANNELS, COMPETITIVE_DISTRIBUTION_SIGNALS
 except ModuleNotFoundError:  # direct execution: python scripts/search_engine_v2.py
     from market_taxonomy import PRODUCT_CATEGORIES, COMPETITIVE_DISTRIBUTION_SIGNALS
 
@@ -55,8 +55,10 @@ def is_domestic_scope_query(query):
     """
     return bool((query or "").strip())
 
-def select_daily_queries(queries, day=None, daily_limit=50):
-    """Select a rotating, category-balanced daily batch without starving late categories."""
+def select_daily_queries(queries, day=None, daily_limit=None):
+    """Select a rotating batch and cover every product category by default."""
+    if daily_limit is None:
+        daily_limit = max(50, len(PRODUCT_CATEGORIES))
     unique = list(dict.fromkeys(q.strip() for q in queries if q and q.strip() and is_domestic_scope_query(q)))
     if len(unique) <= daily_limit:
         return unique
@@ -219,6 +221,35 @@ def score_result(title, snippet, url):
     return score, ",".join(reasons[:16]), domain
 
 
+def supplier_profile_evidence(title, snippet, url, product_category=None):
+    """Prioritize supplier leads using observable evidence, not assumed capital."""
+    text = f"{title or ''} {snippet or ''} {url or ''}".lower()
+    role_terms = [
+        "تولیدکننده", "کارخانه", "واردکننده", "شرکت پخش", "پخش سراسری",
+        "عمده فروش", "بنکدار", "نمایندگی فروش", "توزیع کننده",
+        "manufacturer", "factory", "importer", "distributor", "wholesaler", "supplier"
+    ]
+    role_hits = [term for term in role_terms if _term_present(text, term)]
+    scale_hits = [term for term in COMPETITIVE_DISTRIBUTION_SIGNALS if _term_present(text, term)]
+    contact_hits = [term for term in ["تلفن", "تماس", "واتساپ", "شماره فروش", "sales@", "contact", "whatsapp", "rfq"] if _term_present(text, term)]
+    stock_hits = [term for term in ["موجودی انبار", "آماده بارگیری", "تحویل فوری", "موجود", "warehouse stock", "ready to ship", "available stock"] if _term_present(text, term)]
+    local_hits = iran_locality_evidence(text, url)
+    score = min(25, len(role_hits) * 8) + min(30, len(scale_hits) * 6)
+    score += min(12, len(contact_hits) * 4) + min(12, len(stock_hits) * 4)
+    score += min(15, len(local_hits) * 5) + (6 if product_category else 0)
+    reasons = []
+    for label, hits in [
+        ("seller_role", role_hits), ("scale_or_price_claim", scale_hits),
+        ("sales_contact", contact_hits), ("stock_or_delivery", stock_hits),
+        ("iran_presence", local_hits)
+    ]:
+        if hits:
+            reasons.append(label + ":" + ",".join(hits[:5]))
+    if product_category:
+        reasons.append("product_identified:" + product_category)
+    return min(score, 100), ";".join(reasons) if reasons else "insufficient_supplier_profile_evidence"
+
+
 def classify_result(title, snippet, url, score):
     """Retain all results; label leads using independent product and trade evidence."""
     text = f"{title or ''} {snippet or ''} {url or ''}".lower()
@@ -355,7 +386,10 @@ def connect():
         ("relevance_reason", "TEXT"), ("found_at", "TEXT"),
         ("quality_status", "TEXT DEFAULT 'unreviewed'"),
         ("product_category", "TEXT"),
-        ("quality_reason", "TEXT")
+        ("quality_reason", "TEXT"),
+        ("market_channels", "TEXT"),
+        ("supplier_profile_score", "INTEGER DEFAULT 0"),
+        ("supplier_profile_reason", "TEXT")
     ):
         _ensure_column(con, "search_results", column, definition)
     for column, definition in (
@@ -419,14 +453,20 @@ def save(query, title, url, snippet, engine):
         best_snippet = snippet if row is None or score > (row[1] or 0) else row[3]
         best_text = f"{best_title or ''} {best_snippet or ''} {normalized}"
         product_category = detect_product_category(best_text)
+        market_channels = PRODUCT_CHANNELS.get(product_category, []) if product_category else []
+        supplier_profile_score, supplier_profile_reason = supplier_profile_evidence(
+            best_title, best_snippet, normalized, product_category
+        )
         quality, category = classify_result(
             best_title, best_snippet, normalized, effective_score
         )
         cur.execute("""
             UPDATE search_results
-            SET quality_status=?, product_category=?, quality_reason=?
+            SET quality_status=?, product_category=?, quality_reason=?, market_channels=?,
+                supplier_profile_score=?, supplier_profile_reason=?
             WHERE id=?
-        """, (quality, product_category, category, result_id))
+        """, (quality, product_category, category, ",".join(market_channels),
+              supplier_profile_score, supplier_profile_reason, result_id))
 
         cur.execute("""
             INSERT OR IGNORE INTO result_sources(result_id,engine,query)
