@@ -59,50 +59,55 @@ def is_domestic_scope_query(query):
     return bool((query or "").strip())
 
 def select_daily_queries(queries, day=None, daily_limit=None):
-    """Select a rotating batch and cover every product category by default."""
+    """Rotate a balanced mix of broad, supplier, and channel discovery queries."""
     if daily_limit is None:
         daily_limit = max(50, len(PRODUCT_CATEGORIES))
-    unique = list(dict.fromkeys(q.strip() for q in queries if q and q.strip() and is_domestic_scope_query(q)))
+    unique = list(dict.fromkeys(
+        q.strip() for q in queries
+        if q and q.strip() and is_domestic_scope_query(q)
+    ))
     if len(unique) <= daily_limit:
         return unique
     if day is None:
         day = datetime.now(timezone.utc).date()
     day_index = day.toordinal()
-    categories = list(PRODUCT_CATEGORIES)
-    buckets = {
-        category: [q for q in unique if detect_product_category(q) == category]
-        for category in categories
-    }
+
+    # Avoid spending a small daily budget on only narrow social-site or exact-phrase queries.
+    # One broad commercial query, one supply-chain query, and one channel query
+    # provide complementary discovery paths for each active product.
+    channel_terms = (
+        "site:", "telegram", "instagram", "divar", "buskool", "sheypoor",
+        "rubika", "eitaa", "bale", "ble.ir", "facebook", "linkedin"
+    )
+    supply_terms = (
+        "کارخانه", "تولیدکننده", "واردکننده", "شرکت پخش", "تأمین کننده",
+        "تامین کننده", "تناژ", "انبار", "محموله", "warehouse", "manufacturer",
+        "distributor", "importer", "wholesaler", "bulk supplier"
+    )
+    lanes = {"broad": [], "supply": [], "channel": []}
+    for query in unique:
+        q = query.lower()
+        if any(term in q for term in channel_terms):
+            lanes["channel"].append(query)
+        elif any(term in q for term in supply_terms):
+            lanes["supply"].append(query)
+        else:
+            lanes["broad"].append(query)
+
     selected = []
-    selected_set = set()
+    for lane in ("broad", "supply", "channel"):
+        candidates = lanes[lane]
+        if candidates and len(selected) < daily_limit:
+            selected.append(candidates[day_index % len(candidates)])
 
-    # First pass guarantees one query per represented category before any category gets a second.
-    for category in categories:
-        bucket = buckets[category]
-        if bucket and len(selected) < daily_limit:
-            query = bucket[day_index % len(bucket)]
-            if query not in selected_set:
-                selected.append(query)
-                selected_set.add(query)
-
-    # Second pass rotates priority daily within the remaining capacity, so
-    # categories with multiple queries receive fair follow-up coverage.
-    if len(selected) < daily_limit and categories:
-        offset = day_index % len(categories)
-        rotated = categories[offset:] + categories[:offset]
-        for category in rotated:
-            bucket = buckets[category]
-            candidates = [q for q in bucket if q not in selected_set]
-            if candidates and len(selected) < daily_limit:
-                query = candidates[(day_index // max(1, len(categories))) % len(candidates)]
-                selected.append(query)
-                selected_set.add(query)
-
-    remaining = [q for q in unique if q not in selected_set]
+    remaining = [q for q in unique if q not in selected]
     needed = max(0, daily_limit - len(selected))
     if remaining and needed:
-        start = (day_index * needed) % len(remaining)
-        selected.extend(remaining[(start + offset) % len(remaining)] for offset in range(min(needed, len(remaining))))
+        start = (day_index * max(1, needed)) % len(remaining)
+        selected.extend(
+            remaining[(start + offset) % len(remaining)]
+            for offset in range(min(needed, len(remaining)))
+        )
     return list(dict.fromkeys(selected))[:daily_limit]
 
 TRADE_TERMS = [
