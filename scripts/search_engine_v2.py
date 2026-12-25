@@ -201,7 +201,10 @@ def iran_locality_evidence(text, url=""):
     platform_hosts = (
         "divar.ir", "sheypoor.com", "torob.com", "basalam.com",
         "buskool.com", "parscenter.com", "t.me", "telegram.me",
-        "instagram.com", "facebook.com", "linkedin.com"
+        "instagram.com", "facebook.com", "linkedin.com",
+        "ilna.ir", "irna.ir", "isna.ir", "tasnimnews.com", "tasnimnews.ir",
+        "mehrnews.com", "tejaratnews.com", "khabaronline.ir", "yjc.ir",
+        "hamshahrionline.ir", "ensani.ir", "sid.ir", "noormags.ir"
     )
     is_platform = any(host == item or host.endswith("." + item) for item in platform_hosts)
     if host.endswith(".ir") and not is_platform:
