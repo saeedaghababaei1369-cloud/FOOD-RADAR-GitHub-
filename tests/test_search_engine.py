@@ -554,6 +554,8 @@ class FactoryRFQSignalTests(unittest.TestCase):
         soup = BeautifulSoup("""
           <a href="/export/request-quote">Request a quote</a>
           <a href="mailto:sales@example.com">Sales</a>
+          <a href="tel:+902121234567">Call sales</a>
+          <form id="rfq-form" action="/submit-rfq"></form>
         """, "html.parser")
         signals = extract_commercial_signals(
             "کارخانه تولید شکر ظرفیت تولید ۵۰۰۰۰ تن در سال",
@@ -562,6 +564,8 @@ class FactoryRFQSignalTests(unittest.TestCase):
         self.assertTrue(signals["manufacturer_or_factory_claim"])
         self.assertTrue(signals["capacity_claims"])
         self.assertIn("sales@example.com", signals["contact_emails"])
+        self.assertIn("+902121234567", signals["contact_phones"])
+        self.assertTrue(any("submit-rfq" in link for link in signals["rfq_or_sales_links"]))
         self.assertIn("https://factory.example.com/export/request-quote",
                       signals["rfq_or_sales_links"])
         self.assertTrue(signals["price_missing"])
