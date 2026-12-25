@@ -247,6 +247,42 @@ class DatabaseTests(unittest.TestCase):
             self.assertEqual(con.execute("SELECT COUNT(*) FROM price_history").fetchone()[0], 1)
             con.close()
 
+    def test_hospital_phone_is_retained_as_raw_data_but_not_supplier_contact(self):
+        import json
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            con = sqlite3.connect(Path(tmp) / "radar.db")
+            page_extractor.ensure_schema(con)
+            url = "https://hospital.example.org/contact"
+            page_extractor.store_fetch(con, url, "http_200", {
+                "url": url,
+                "domain": "hospital.example.org",
+                "title": "بیمارستان نمونه",
+                "seller": "بیمارستان نمونه",
+                "phones": ["02112345678"],
+                "products": ["شکر"],
+                "commercial_signals": {
+                    "iran_local_presence": True,
+                    "supplier_roles": ["wholesaler"],
+                    "bulk_or_tonnage_claim": True
+                },
+                "normalized_prices": []
+            })
+            row = con.execute(
+                "SELECT phones,commercial_signals,seller FROM page_fetches WHERE url=?",
+                (url,)
+            ).fetchone()
+            self.assertIn("02112345678", json.loads(row[0]))
+            signals = json.loads(row[1])
+            self.assertFalse(signals["seller_identity_verified"])
+            self.assertFalse(signals["supplier_contact_eligible"])
+            self.assertEqual(
+                signals["contact_identity_status"],
+                "not_verified_as_supplier_contact"
+            )
+            self.assertEqual(row[2], "بیمارستان نمونه")
+            con.close()
+
     def test_legacy_publisher_and_aggregator_pages_are_not_sellers(self):
         import json
         import sqlite3
