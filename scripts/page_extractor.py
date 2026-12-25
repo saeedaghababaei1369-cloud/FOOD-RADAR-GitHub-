@@ -359,6 +359,65 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
             or any(role in supplier_roles for role in ("importer", "distributor", "wholesaler"))
         )
     )
+
+    # Rank leads for human follow-up; this is never a deletion or seller-verification rule.
+    # A claim about capacity, volume or role remains a claim until independently checked.
+    lead_score = 0
+    lead_reasons = []
+    if signals["iran_local_presence"]:
+        lead_score += 20
+        lead_reasons.append("iran_presence_evidence")
+    if "manufacturer" in supplier_roles or signals["manufacturer_or_factory_claim"]:
+        lead_score += 25
+        lead_reasons.append("manufacturer_or_factory_claim")
+    if "distributor" in supplier_roles:
+        lead_score += 20
+        lead_reasons.append("distributor_role_claim")
+    if "importer" in supplier_roles:
+        lead_score += 15
+        lead_reasons.append("importer_role_claim")
+    if "wholesaler" in supplier_roles:
+        lead_score += 15
+        lead_reasons.append("wholesaler_role_claim")
+    if signals["bulk_or_tonnage_claim"]:
+        lead_score += 10
+        lead_reasons.append("bulk_or_tonnage_claim")
+    if signals["capacity_claims"]:
+        lead_score += 10
+        lead_reasons.append("capacity_claim_found")
+    if signals["public_contact_available"]:
+        lead_score += 5
+        lead_reasons.append("public_contact_found")
+    if signals["rfq_link_available"] or signals["price_on_contact_claim"]:
+        lead_score += 5
+        lead_reasons.append("quote_or_sales_contact_path")
+    signals["supplier_lead_priority_score"] = min(100, lead_score)
+    signals["supplier_lead_priority_reasons"] = lead_reasons
+    if signals["manufacturer_or_factory_claim"]:
+        signals["supplier_channel_candidate"] = "factory_or_manufacturer"
+    elif "distributor" in supplier_roles or "importer" in supplier_roles:
+        signals["supplier_channel_candidate"] = "distributor_or_importer"
+    elif "wholesaler" in supplier_roles or signals["bulk_or_tonnage_claim"]:
+        signals["supplier_channel_candidate"] = "bulk_wholesaler"
+    elif "retailer" in supplier_roles:
+        signals["supplier_channel_candidate"] = "retailer"
+    else:
+        signals["supplier_channel_candidate"] = "unclassified_lead"
+    signals["supplier_lead_priority"] = (
+        "high_follow_up" if lead_score >= 65
+        else "medium_follow_up" if lead_score >= 40
+        else "retain_for_review"
+    )
+    signals["contact_identity_status"] = (
+        "source_is_not_supplier" if source_is_not_supplier
+        else "seller_identity_verified" if signals.get("seller_identity_verified")
+        else "contact_not_yet_linked_to_verified_seller"
+    )
+    signals["procurement_next_step"] = (
+        "request_current_quote" if signals["quote_required"]
+        else "compare_public_price" if not signals["price_missing"]
+        else "verify_supplier_and_request_quote"
+    )
     return signals
 
 
