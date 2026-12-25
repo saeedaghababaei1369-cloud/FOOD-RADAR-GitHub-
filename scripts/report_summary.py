@@ -248,8 +248,6 @@ def main():
         "price_evidence_review_required_observations": 0,
         "price_history_observations": 0,
     }
-    for row in run_rows if False else []:
-        pass
     if has_run_identity:
         challenge_rows = con.execute("""
             SELECT notes FROM search_runs WHERE run_id=? AND run_attempt=?
