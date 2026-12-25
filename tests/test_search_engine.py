@@ -441,6 +441,27 @@ class DatabaseTests(unittest.TestCase):
         )
         self.assertFalse(signals["price_missing"])
 
+    def test_robots_policy_closes_response_after_404(self):
+        class FakeRobotsResponse:
+            status_code = 404
+
+            def __init__(self):
+                self.close = Mock()
+
+            def raise_for_status(self):
+                return None
+
+        response = FakeRobotsResponse()
+        session = Mock()
+        with patch.object(page_extractor, "public_http_url", return_value=True), \
+             patch.object(page_extractor, "safe_get", return_value=response):
+            allowed = page_extractor.robots_allowed(
+                "https://example.com/public-listing", session
+            )
+        self.assertTrue(allowed)
+        response.close.assert_called_once()
+
+
     def test_extract_page_closes_response_after_success_and_early_return(self):
         class FakeResponse:
             status_code = 200
