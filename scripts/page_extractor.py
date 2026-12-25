@@ -15,8 +15,12 @@ from bs4 import BeautifulSoup
 
 try:
     from scripts.price_normalizer import normalize_price_evidence
+    from scripts.market_taxonomy import PRODUCT_CATEGORIES
+    from scripts.product_config import load_active_products
 except ImportError:  # direct script execution from scripts/
     from price_normalizer import normalize_price_evidence
+    from market_taxonomy import PRODUCT_CATEGORIES
+    from product_config import load_active_products
 
 BASE = Path(__file__).resolve().parents[1]
 DB = BASE / "data" / "radar.db"
@@ -799,7 +803,7 @@ def extract_linked_contact_pages(soup, page_url, session, max_pages=3):
     return pages, combined_soup
 
 
-def extract_page(url, session):
+def extract_page(url, session, product_terms=None):
     if not public_http_url(url):
         return None, "blocked_non_public_or_invalid_url"
     if not robots_allowed(url, session):
@@ -895,11 +899,15 @@ def extract_page(url, session):
             return None, "not_html_pdf_or_image"
 
         clean = digits(page_text)
-        price_pattern = (
-            r"\d[\d٬,.\s]{2,}\s*(?:تومان|تومن|ریال|دلار|USD|IRR)"
-            r"(?:\s*(?:هر\s*)?(?:کیلو|کیلوگرم|تن|کارتن))?"
-        )
-        prices = list(dict.fromkeys(re.findall(price_pattern, clean, re.I)))[:50]
+        normalized_prices = normalize_price_evidence(clean, product_terms=product_terms)
+        for offer in structured["offers"]:
+            offer_label = offer.get("name") or offer.get("product") or ""
+            offer_text = f"{offer_label} {offer.get('currency', '')} {offer.get('price', '')}"
+            normalized_prices.extend(
+                normalize_price_evidence(offer_text, product_terms=product_terms)
+            )
+        # Keep raw price strings aligned with product-specific normalized evidence.
+        prices = list(dict.fromkeys(item["raw_evidence"] for item in normalized_prices))[:50]
         phones = list(dict.fromkeys(re.findall(
             r"(?<!\d)(?:\+98|0098|0)?9\d{9}(?!\d)|"
             r"(?<!\d)0\d{2,3}[- ]?\d{7,8}(?!\d)", clean
@@ -922,7 +930,7 @@ def extract_page(url, session):
             "visual_evidence": visual_evidence,
             "commercial_signals": {
                 **extract_commercial_signals(
-                    page_text, normalize_price_evidence(clean),
+                    page_text, normalized_prices,
                     soup if "soup" in locals() else None, final_url
                 ),
                 "contact_pages_checked": [
@@ -932,17 +940,12 @@ def extract_page(url, session):
                 "iranian_location_not_found_on_homepage_is_not_negative": True,
                 "locality_verification_status": (
                     "evidence_found" if extract_commercial_signals(
-                        page_text, normalize_price_evidence(clean),
+                        page_text, normalized_prices,
                         soup if "soup" in locals() else None, final_url
                     ).get("iran_local_presence") else "not_established_from_checked_pages"
                 ),
             },
-            "normalized_prices": normalize_price_evidence(clean) + [
-                item for offer in structured["offers"]
-                for item in normalize_price_evidence(
-                    f"{offer.get('currency', '')} {offer.get('price', '')}"
-                )
-            ],
+            "normalized_prices": normalized_prices,
             "phones": phones,
             "keywords": keywords,
             "excerpt": page_text[:5000],
@@ -952,11 +955,8 @@ def extract_page(url, session):
 
 
 def main():
-    try:
-        from scripts.product_config import load_active_products
-    except ModuleNotFoundError:
-        from product_config import load_active_products
-    if not load_active_products():
+    active_products = load_active_products()
+    if not active_products:
         print("استخراج صفحات متوقف است: هنوز هیچ کالایی توسط کاربر فعال نشده؛ هیچ درخواست شبکه‌ای ارسال نشد.")
         return
     DB.parent.mkdir(parents=True, exist_ok=True)
@@ -966,6 +966,10 @@ def main():
 
     session = requests.Session()
     session.headers.update({"User-Agent": USER_AGENT})
+    product_terms = [
+        term for category in active_products
+        for term in PRODUCT_CATEGORIES.get(category, [])
+    ]
     rows = con.execute("""
         SELECT s.url
         FROM search_results AS s
@@ -990,7 +994,7 @@ def main():
     for index, (url,) in enumerate(rows, 1):
         print(f"[{index}/{len(rows)}] {url}")
         try:
-            result, reason = extract_page(url, session)
+            result, reason = extract_page(url, session, product_terms=product_terms)
             if result:
                 store_fetch(con, url, "http_200", result)
                 print(
