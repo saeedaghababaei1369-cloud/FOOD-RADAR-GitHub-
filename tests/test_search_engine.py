@@ -1054,6 +1054,11 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(items[0]["unit"], "45kg_pack")
         self.assertFalse(items[0]["review_required"])
 
+    def test_toman_followed_by_installment_count_is_not_a_second_price(self):
+        from scripts.price_normalizer import normalize_price_evidence
+        items = normalize_price_evidence("شکر ۷۸,۲۵۰ تومان ۴ قسط ماهانه")
+        self.assertEqual([item["amount"] for item in items], [78250.0])
+
     def test_tiered_quantity_prices_keep_per_kg_unit_without_fake_bulk_packaging(self):
         from scripts.price_normalizer import normalize_price_evidence
         items = normalize_price_evidence(
