@@ -85,6 +85,10 @@ class DatabaseTests(unittest.TestCase):
             self.assertTrue({
                 "search_results", "search_runs", "result_sources"
             } <= names)
+            run_columns = {
+                row[1] for row in con.execute("PRAGMA table_info(search_runs)")
+            }
+            self.assertTrue({"run_id", "run_attempt"} <= run_columns)
             con.close()
 
             import scripts.search_engine_v2 as engine
