@@ -497,6 +497,31 @@ def parse_feed(response):
 
 def bing_html(response):
     from bs4 import BeautifulSoup
+    from urllib.parse import parse_qs, unquote, urljoin
+    import base64
+
+    def unwrap_bing_url(raw_href):
+        """Resolve Bing /ck/a redirects to the actual public destination URL."""
+        href = urljoin("https://www.bing.com/", (raw_href or "").strip())
+        parsed = urlparse(href)
+        if (parsed.hostname or "").lower().endswith("bing.com"):
+            params = parse_qs(parsed.query)
+            for key in ("u", "url", "r"):
+                values = params.get(key) or []
+                if not values:
+                    continue
+                candidate = unquote(values[0]).strip()
+                if key == "u" and candidate.startswith("a1"):
+                    token = candidate[2:]
+                    try:
+                        padding = "=" * (-len(token) % 4)
+                        candidate = base64.urlsafe_b64decode(token + padding).decode("utf-8", "ignore")
+                    except (ValueError, UnicodeError):
+                        candidate = ""
+                if candidate.startswith(("http://", "https://")):
+                    return candidate
+        return href
+
     soup = BeautifulSoup(response.text, "html.parser")
     output = []
 
@@ -518,7 +543,7 @@ def bing_html(response):
             anchor = heading.find("a", href=True)
             if not anchor:
                 continue
-            href = anchor.get("href", "")
+            href = unwrap_bing_url(anchor.get("href", ""))
             parsed = urlparse(href)
             if parsed.scheme not in ("http", "https"):
                 continue
@@ -539,7 +564,7 @@ def bing_html(response):
     if not output:
         seen = set()
         for anchor in soup.find_all("a", href=True):
-            href = anchor.get("href", "").strip()
+            href = unwrap_bing_url(anchor.get("href", "").strip())
             parsed = urlparse(href)
             host = (parsed.hostname or "").lower()
             label = anchor.get_text(" ", strip=True)
