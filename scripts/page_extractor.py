@@ -185,13 +185,26 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         "retailer": ("خرده فروش", "خرده‌فروش", "فروشگاه", "retailer", "retail shop"),
         "exporter": ("صادرکننده", "صادر کننده", "exporter", "export company"),
     }
-    supplier_roles = [
-        role for role, terms in role_terms.items()
-        if any(term in claim_text for term in terms)
-    ]
+    supplier_role_evidence = {}
+    for role, terms in role_terms.items():
+        matches = []
+        for term in terms:
+            for match in re.finditer(re.escape(term), claim_text, re.I):
+                matches.append({
+                    "term": term,
+                    "excerpt": claim_text[max(0, match.start() - 70):min(len(claim_text), match.end() + 70)]
+                })
+                if len(matches) >= 5:
+                    break
+            if len(matches) >= 5:
+                break
+        if matches:
+            supplier_role_evidence[role] = matches
+    supplier_roles = list(supplier_role_evidence)
     # A publisher's own newsroom, research portal, or site metadata is not the seller.
     if source_is_not_supplier:
         supplier_roles = []
+        supplier_role_evidence = {}
         manufacturer_claim = False
     signals = {
         "source_role": source_kind,
@@ -199,6 +212,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         "source_is_not_supplier": source_is_not_supplier,
         "manufacturer_or_factory_claim": manufacturer_claim,
         "supplier_roles": supplier_roles,
+        "supplier_role_evidence": supplier_role_evidence,
         "role_evidence_is_claim_only": True,
         "iran_local_presence": iran_local_presence,
         "iran_local_presence_evidence": local_evidence,
