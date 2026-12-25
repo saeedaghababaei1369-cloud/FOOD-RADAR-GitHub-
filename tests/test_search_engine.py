@@ -32,9 +32,9 @@ class ProductActivationTests(unittest.TestCase):
 
     def test_search_engine_run_makes_no_network_call_without_active_products(self):
         import scripts.search_engine_v2 as engine
-        with patch.object(engine, "load_active_products", return_value=set()), \\
-             patch.dict(engine.ACTIVE_ENGINES, {"blocked": Mock(side_effect=AssertionError("network called"))}):
-            self.assertIsNone(engine.run(["فروش عمده شکر"]))
+        with patch.object(engine, "load_active_products", return_value=set()):
+            with patch.dict(engine.ACTIVE_ENGINES, {"blocked": Mock(side_effect=AssertionError("network called"))}):
+                self.assertIsNone(engine.run(["فروش عمده شکر"]))
 
 class DatabaseTests(unittest.TestCase):
     def test_schema_and_save(self):
