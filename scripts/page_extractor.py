@@ -168,9 +168,17 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
             or primary_roles.intersection(supplier_roles)
         )
     )
+    # A missing .ir domain, phone or address is unknown evidence, not evidence
+    # that the supplier is foreign. Keep factory claims for follow-up verification.
+    signals["locality_verification_status"] = (
+        "evidence_found" if signals["iran_local_presence"]
+        else "not_established_from_this_page"
+    )
     signals["factory_lead_without_public_price"] = bool(
-        signals["iran_local_presence"] and signals["price_missing"]
-        and signals["manufacturer_or_factory_claim"]
+        signals["price_missing"] and signals["manufacturer_or_factory_claim"]
+    )
+    signals["factory_lead_location_needs_verification"] = bool(
+        signals["manufacturer_or_factory_claim"] and not signals["iran_local_presence"]
     )
     signals["rfq_link_available"] = bool(signals["rfq_or_sales_links"])
     signals["public_contact_available"] = bool(
@@ -634,6 +642,76 @@ def extract_commercial_terms(text):
     return result if any(result.values()) else {}
 
 
+
+CONTACT_PAGE_HINTS = (
+    "تماس با ما", "ارتباط با ما", "راه های ارتباطی", "راه‌های ارتباطی",
+    "واحد فروش", "فروش", "درباره ما", "درباره شرکت", "ارتباط",
+    "contact", "contact-us", "contacts", "about", "about-us",
+    "sales", "our-company", "company-profile", "branches"
+)
+
+
+def discover_contact_pages(soup, page_url, max_pages=3):
+    """Find a few high-value contact/about/sales pages on the same website."""
+    base = urlparse(page_url)
+    candidates, seen = [], {page_url.split("#", 1)[0]}
+    for anchor in soup.find_all("a", href=True):
+        raw = anchor.get("href", "").strip()
+        if not raw or raw.startswith(("#", "mailto:", "tel:", "javascript:")):
+            continue
+        href = urljoin(page_url, raw)
+        parsed = urlparse(href)
+        if parsed.scheme not in ("http", "https") or parsed.hostname != base.hostname:
+            continue
+        label = " ".join((anchor.get_text(" ", strip=True), anchor.get("title", ""),
+                          anchor.get("aria-label", ""), parsed.path)).lower()
+        score = sum(2 if hint in label else 0 for hint in CONTACT_PAGE_HINTS)
+        if score and href.split("#", 1)[0] not in seen:
+            seen.add(href.split("#", 1)[0])
+            candidates.append((score, href))
+    candidates.sort(key=lambda item: (-item[0], item[1]))
+    return [href for _, href in candidates[:max_pages]]
+
+
+def extract_linked_contact_pages(soup, page_url, session, max_pages=3):
+    """Read only a small number of public same-site contact/sales/about pages."""
+    pages, combined_soup = [], BeautifulSoup("<div></div>", "html.parser")
+    for href in discover_contact_pages(soup, page_url, max_pages=max_pages):
+        response = None
+        try:
+            if not public_http_url(href) or not robots_allowed(href, session):
+                pages.append({"url": href, "status": "robots_or_public_url_blocked"})
+                continue
+            response = safe_get(href, session)
+            final_url = response.url or href
+            if final_url != href and urlparse(final_url).hostname != urlparse(page_url).hostname:
+                pages.append({"url": href, "status": "cross_domain_redirect_blocked"})
+                continue
+            if response.status_code >= 400 or "text/html" not in response.headers.get("Content-Type", "").lower():
+                pages.append({"url": href, "status": f"not_html_or_http_{response.status_code}"})
+                continue
+            response.encoding = response.apparent_encoding
+            linked_soup = BeautifulSoup(response.text, "html.parser")
+            linked_title = linked_soup.title.get_text(" ", strip=True) if linked_soup.title else ""
+            for anchor in linked_soup.find_all("a", href=True):
+                combined_soup.append(anchor)
+            for form in linked_soup.find_all("form", action=True):
+                combined_soup.append(form)
+            for tag in linked_soup(["script", "style", "noscript", "svg"]):
+                tag.decompose()
+            linked_text = re.sub(r"\\s+", " ", linked_soup.get_text(" ", strip=True))
+            pages.append({
+                "url": final_url, "title": linked_title,
+                "status": "read", "text": linked_text[:12000]
+            })
+        except Exception as exc:
+            pages.append({"url": href, "status": f"error_{type(exc).__name__}"})
+        finally:
+            if response is not None:
+                response.close()
+    return pages, combined_soup
+
+
 def extract_page(url, session):
     if not public_http_url(url):
         return None, "blocked_non_public_or_invalid_url"
@@ -696,9 +774,22 @@ def extract_page(url, session):
                 tag.decompose()
             page_text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
             visual_evidence = extract_image_evidence(soup, final_url, session)
+            contact_pages, contact_soup = extract_linked_contact_pages(
+                soup, final_url, session, max_pages=3
+            )
+            contact_text = " ".join(
+                item.get("text", "") for item in contact_pages if item.get("status") == "read"
+            )
+            if contact_text:
+                page_text = f"{page_text} {contact_text}"
             visual_text = " ".join(item.get("ocr_text", "") for item in visual_evidence if item.get("ocr_text"))
             if visual_text:
                 page_text = f"{page_text} {visual_text}"
+            # Keep contact-page anchors/forms available to the same contact extractor.
+            for anchor in contact_soup.find_all("a"):
+                soup.append(anchor)
+            for form in contact_soup.find_all("form"):
+                soup.append(form)
         else:
             return None, "not_html_pdf_or_image"
 
@@ -728,10 +819,23 @@ def extract_page(url, session):
             "prices": prices,
             "commercial_terms": extract_commercial_terms(page_text),
             "visual_evidence": visual_evidence,
-            "commercial_signals": extract_commercial_signals(
-                page_text, normalize_price_evidence(clean), soup if "soup" in locals() else None,
-                final_url
-            ),
+            "commercial_signals": {
+                **extract_commercial_signals(
+                    page_text, normalize_price_evidence(clean),
+                    soup if "soup" in locals() else None, final_url
+                ),
+                "contact_pages_checked": [
+                    {key: value for key, value in item.items() if key != "text"}
+                    for item in (contact_pages if "contact_pages" in locals() else [])
+                ],
+                "iranian_location_not_found_on_homepage_is_not_negative": True,
+                "locality_verification_status": (
+                    "evidence_found" if extract_commercial_signals(
+                        page_text, normalize_price_evidence(clean),
+                        soup if "soup" in locals() else None, final_url
+                    ).get("iran_local_presence") else "not_established_from_checked_pages"
+                ),
+            },
             "normalized_prices": normalize_price_evidence(clean) + [
                 item for offer in structured["offers"]
                 for item in normalize_price_evidence(
