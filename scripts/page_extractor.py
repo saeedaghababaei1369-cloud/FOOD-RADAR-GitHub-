@@ -697,19 +697,29 @@ def source_type_for_url(url):
     )
     marketplaces = (
         "buskool.com", "divar.ir", "sheypoor.com", "torob.com",
-        "basalam.com", "parscenter.com"
+        "basalam.com", "parscenter.com", "jooyeshgar.com",
+        "panikad.com", "eforosh.com", "iran-tejarat.com"
     )
+    price_aggregators = ("alanchand.com",)
     news = (
         "news.google.com", "tejaratnews.com", "tasnimnews.com",
-        "mehrnews.com", "irna.ir", "isna.ir", "khabaronline.ir",
-        "bourse24.ir", "tahlilbazaar.com", "yjc.ir", "ilna.ir",
-        "hamshahrionline.ir"
+        "tasnimnews.ir", "mehrnews.com", "irna.ir", "isna.ir",
+        "khabaronline.ir", "bourse24.ir", "tahlilbazaar.com",
+        "yjc.ir", "ilna.ir", "hamshahrionline.ir", "snn.ir",
+        "farsnews.com", "farsnews.ir", "iribnews.ir", "iribnews.com",
+        "khabarfoori.com", "dolat.ir", "shahrekhabar.com", "asriran.com",
+        "entekhab.ir", "donya-e-eqtesad.com", "eghtesadnews.com",
+        "eghtesadonline.com", "eghtesad24.com", "ana.ir",
+        "sharghdaily.com", "fararu.com", "tabnak.ir", "aftabnews.ir",
+        "fardanews.com", "jamejamonline.ir"
     )
     research = ("ensani.ir", "sid.ir", "noormags.ir")
     if any(host == d or host.endswith("." + d) for d in social):
         return "social_platform"
     if any(host == d or host.endswith("." + d) for d in marketplaces):
         return "marketplace_or_directory"
+    if any(host == d or host.endswith("." + d) for d in price_aggregators):
+        return "price_aggregator"
     if any(host == d or host.endswith("." + d) for d in news):
         return "news_publisher"
     if any(host == d or host.endswith("." + d) for d in research):
