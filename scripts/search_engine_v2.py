@@ -156,6 +156,11 @@ NEWS_PUBLISHER_DOMAINS = (
     "aftabnews.ir", "fardanews.com", "jamejamonline.ir"
 )
 RESEARCH_PUBLISHER_DOMAINS = ("ensani.ir", "sid.ir", "noormags.ir")
+MARKETPLACE_DOMAINS = (
+    "buskool.com", "divar.ir", "sheypoor.com", "torob.com", "basalam.com",
+    "parscenter.com", "jooyeshgar.com", "panikad.com", "eforosh.com",
+    "iran-tejarat.com", "digikala.com", "parsiano.ir", "shahr24.com"
+)
 
 
 TRADE_TERMS = [
@@ -215,7 +220,9 @@ def iran_locality_evidence(text, url=""):
     platform_hosts = (
         "divar.ir", "sheypoor.com", "torob.com", "basalam.com",
         "buskool.com", "parscenter.com", "divar.ir", "sheypoor.com",
-        "torob.com", "basalam.com", "t.me", "telegram.me",
+        "torob.com", "basalam.com", "jooyeshgar.com", "panikad.com",
+        "eforosh.com", "iran-tejarat.com", "digikala.com", "parsiano.ir",
+        "shahr24.com", "t.me", "telegram.me",
         "instagram.com", "facebook.com", "linkedin.com", "whatsapp.com",
         "wa.me", "tiktok.com", "x.com", "twitter.com", "youtube.com",
         "youtu.be", "rubika.ir", "eitaa.com", "bale.ai", "ble.ir",
@@ -363,6 +370,8 @@ def classify_result(title, snippet, url, score, expected_category=None):
         return "review", "research_publisher_not_supplier"
     if domain == "alanchand.com" or domain.endswith(".alanchand.com"):
         return "review", "price_aggregator_not_supplier"
+    if any(domain == item or domain.endswith("." + item) for item in MARKETPLACE_DOMAINS):
+        return "review", "marketplace_listing_requires_vendor_identity"
     if products and logistics and not direct_trade:
         return "review", "product_and_distribution_logistics_clue"
     if products and direct_trade and score >= 12:
@@ -952,7 +961,11 @@ def reclassify_known_non_supplier_results(con):
             or any(domain == item or domain.endswith("." + item) for item in RESEARCH_PUBLISHER_DOMAINS)
         )
         is_price_aggregator = domain == "alanchand.com" or domain.endswith(".alanchand.com")
-        if not (is_news or is_price_aggregator):
+        is_marketplace = any(
+            domain == item or domain.endswith("." + item)
+            for item in MARKETPLACE_DOMAINS
+        )
+        if not (is_news or is_price_aggregator or is_marketplace):
             continue
         quality, reason = classify_result(
             row[1] or "", row[2] or "", row[3] or "",
