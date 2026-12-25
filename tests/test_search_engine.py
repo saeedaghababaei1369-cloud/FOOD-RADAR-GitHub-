@@ -79,6 +79,50 @@ class DatabaseTests(unittest.TestCase):
             "research_publisher"
         )
 
+    def test_legacy_publisher_and_aggregator_pages_are_not_sellers(self):
+        import json
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            con = sqlite3.connect(Path(tmp) / "radar.db")
+            page_extractor.ensure_schema(con)
+            old_signals = json.dumps({
+                "iran_local_presence": True,
+                "iran_local_presence_evidence": ["iranian_country_domain"],
+                "supplier_roles": ["manufacturer", "distributor"],
+                "primary_supply_chain_candidate": True
+            })
+            for url, seller in (
+                ("https://www.snn.ir/news/1", "خبرگزاری دانشجو"),
+                ("https://alanchand.com/price/sugar", "AlanChand")
+            ):
+                con.execute("""
+                    INSERT INTO page_fetches(url,seller,normalized_prices,commercial_signals)
+                    VALUES(?,?,?,?)
+                """, (url, seller, "[]", old_signals))
+                con.execute("""
+                    INSERT INTO sources(url,source_type,source_name)
+                    VALUES(?,?,?)
+                """, (url, "business_website", "old-source-type"))
+            page_extractor.migrate_non_supplier_page_records(con)
+            rows = con.execute("""
+                SELECT url,seller,commercial_signals FROM page_fetches ORDER BY url
+            """).fetchall()
+            self.assertEqual(rows[0][1], "")
+            self.assertEqual(rows[1][1], "")
+            for _, _, raw in rows:
+                signals = json.loads(raw)
+                self.assertTrue(signals["source_is_not_supplier"])
+                self.assertFalse(signals["iran_local_presence"])
+                self.assertEqual(signals["supplier_roles"], [])
+            source_types = {
+                row[0]: row[1] for row in con.execute(
+                    "SELECT url,source_type FROM sources"
+                )
+            }
+            self.assertEqual(source_types["https://www.snn.ir/news/1"], "news_publisher")
+            self.assertEqual(source_types["https://alanchand.com/price/sugar"], "price_aggregator")
+            con.close()
+
     def test_legacy_price_history_is_quarantined_or_corrected(self):
         import sqlite3
         with tempfile.TemporaryDirectory() as tmp:
