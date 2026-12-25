@@ -151,7 +151,7 @@ def iran_locality_evidence(text, url=""):
     evidence = []
     if host.endswith(".ir"):
         evidence.append("iranian_domain")
-    if re.search(r"(?:\\+?98|0098)[\\s()\\-]*9?\\d", value):
+    if re.search(r"(?:\+?98|0098)[\s()\-]*9?\d", value):
         evidence.append("iranian_phone")
     if any(term in value for term in (
         "ایران", "تهران", "اصفهان", "تبریز", "مشهد", "شیراز", "کرج",
