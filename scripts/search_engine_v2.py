@@ -817,7 +817,10 @@ if __name__ == "__main__":
     print("دامنه جغرافیایی با شواهد محل فروشنده/موجودی پس از بازیابی ارزیابی می‌شود؛ واژه‌های واردات/صادرات فیلتر حذف نیستند.")
     if not queries:
         raise SystemExit("فایل queries.txt خالی است؛ عبارتی برای جست‌وجو وجود ندارد.")
-    selected_queries = select_daily_queries(queries)
+    # Keep usage proportional to explicitly activated products: one baseline query
+    # per product, up to three queries per product/day, with a 53-query hard cap.
+    daily_limit = max(len(active_products), min(3 * len(active_products), 53))
+    selected_queries = select_daily_queries(queries, daily_limit=daily_limit)
     print(
         f"FOOD RADAR | queries_total={len(queries)} | "
         f"queries_today={len(selected_queries)} | "
