@@ -87,6 +87,7 @@ CUSTOMER_SEGMENTS = {
     "nuts_and_dried_fruit_shops": "خشکبارفروشی‌ها",
     "confectionery_shops": "شیرینی‌فروشی‌ها",
     "pharmacies": "داروخانه‌ها",
+    "cosmetics_shops": "فروشگاه‌های آرایشی و بهداشتی",
     "produce_markets": "میادین و عمده‌فروشی تره‌بار",
     "greengrocers": "میوه‌فروشی‌ها",
 }
@@ -119,7 +120,7 @@ PRODUCT_CATEGORIES = {
     "wafers": ["ویفر", "ویفر شکلاتی", "wafer", "wafers"],
     "chocolate": ["شکلات", "شکلات تخته ای", "شکلات پذیرایی", "chocolate", "chocolate bars"],
     "rock_candy": ["نبات", "نبات شاخه", "نبات چوبی", "نبات تخته", "rock candy"],
-    "confectionery": ["آبنبات", "آبنباتی", "نبات", "تافی", "آدامس", "شیرینی بسته بندی", "candy", "toffee", "chewing gum", "confectionery", "rock candy"],
+    "confectionery": ["آبنبات", "آبنباتی", "تافی", "آدامس", "شیرینی بسته بندی", "candy", "toffee", "chewing gum", "confectionery", "rock candy"],
     "jam": ["مربا", "مربای هویج", "مربای آلبالو", "jam", "fruit preserves"],
     "honey": ["عسل", "عسل بسته بندی", "honey"],
     "pickles": ["ترشی", "ترشیجات", "خیارشور", "شور مخلوط", "pickles", "pickled vegetables"],
