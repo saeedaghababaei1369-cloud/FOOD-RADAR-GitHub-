@@ -981,7 +981,7 @@ def is_valid_seller_identity(url_or_host, seller):
     }
     return (
         normalized not in placeholders
-        and len(normalized) >= 3
+        and len(normalized) >= 2
         and not is_platform_brand_seller(url_or_host, seller)
     )
 
