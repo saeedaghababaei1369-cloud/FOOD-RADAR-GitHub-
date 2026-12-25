@@ -965,7 +965,7 @@ def is_platform_brand_seller(url_or_host, seller):
     ).removeprefix("www.")
     normalized_seller = normalize_identity_text(seller)
     return bool(normalized_seller) and any(
-        normalized_seller == normalize_identity_text(name)
+        normalize_identity_text(name) in normalized_seller
         for name in PLATFORM_BRAND_NAMES.get(host, ())
     )
 
