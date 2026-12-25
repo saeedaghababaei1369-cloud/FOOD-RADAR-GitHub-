@@ -41,11 +41,30 @@ IMAGE_HINTS = (
 IMAGE_SKIP_HINTS = ("avatar", "icon", "favicon", "tracking", "pixel", "spacer")
 
 
-def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url=None):
+def product_local_context(text, product_terms=None, radius=220):
+    value = (text or "").lower()
+    if not product_terms:
+        return value
+    spans = []
+    for term in product_terms:
+        term = (term or "").lower().strip()
+        if not term:
+            continue
+        if re.search(r"[a-z]", term):
+            pattern = re.compile(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", re.I)
+        else:
+            pattern = re.compile(re.escape(term), re.I)
+        for match in pattern.finditer(value):
+            spans.append(value[max(0, match.start() - radius):min(len(value), match.end() + radius)])
+    return " ".join(dict.fromkeys(spans))
+
+
+def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url=None, product_terms=None):
     """Extract factory/RFQ leads even when public prices are intentionally absent."""
     clean = digits(text or "").lower()
+    claim_text = product_local_context(clean, product_terms)
     prices = normalized_prices or []
-    manufacturer_claim = any(term in clean for term in (
+    manufacturer_claim = any(term in claim_text for term in (
         "تولیدکننده", "تولید کننده", "کارخانه تولید", "کارخانه قند",
         "کارخانه شکر", "تولید مستقیم", "تولید و بسته بندی",
         "manufacturer", "manufacturer direct", "producer", "sugar mill",
@@ -59,7 +78,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
     )
     capacity_claims = []
     for pattern in capacity_patterns:
-        for match in re.finditer(pattern, clean, re.I):
+        for match in re.finditer(pattern, claim_text, re.I):
             capacity_claims.append({"value": re.sub(r"[, ]", "", match.group(1)),
                                     "unit": match.group(2), "raw_evidence": match.group(0)})
     email_candidates = re.findall(
@@ -135,7 +154,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
     }
     supplier_roles = [
         role for role, terms in role_terms.items()
-        if any(term in clean for term in terms)
+        if any(term in claim_text for term in terms)
     ]
     # A publisher's own newsroom, research portal, or site metadata is not the seller.
     if source_is_not_supplier:
@@ -154,21 +173,28 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         "contact_emails": emails,
         "contact_phones": phones_from_links,
         "rfq_or_sales_links": rfq_links[:30],
-        "bulk_or_tonnage_claim": any(term in clean for term in (
+        "bulk_or_tonnage_claim": any(term in claim_text for term in (
             "تناژ", "تناژ بالا", "تن در", "هر تن", "محموله", "بار عمده",
             "metric ton", "tonnes", "tons", "bulk", "full truckload", "fcl"
         )),
-        "factory_or_direct_claim": manufacturer_claim or any(term in clean for term in (
+        "factory_or_direct_claim": manufacturer_claim or any(term in claim_text for term in (
             "زیر قیمت کارخانه", "قیمت کارخانه", "درب کارخانه",
             "مستقیم کارخانه", "بدون واسطه", "factory direct", "mill direct"
         )),
-        "price_on_contact_claim": any(term in clean for term in (
+        "price_on_contact_claim": any(term in claim_text for term in (
             "تماس بگیرید", "جهت استعلام", "استعلام قیمت", "قیمت توافقی",
             "قیمت روز", "قیمت لحظه ای", "تماس جهت قیمت", "call for price",
             "price on request", "quotation on request", "request a quote",
             "request quotation", "contact sales", "get a quote", "rfq"
         )),
-        "price_missing": not bool(prices),
+        "price_missing": not bool([
+            item for item in prices
+            if item.get("currency") == "IRR_TOMAN"
+            and item.get("unit")
+            and not item.get("review_required")
+            and iran_local_presence
+            and not source_is_not_supplier
+        ]),
         "price_placeholder_or_outlier_review": False,
         "price_review_reasons": [],
     }
@@ -1071,7 +1097,8 @@ def extract_page(url, session, product_terms=None):
             "commercial_signals": {
                 **extract_commercial_signals(
                     page_text, normalized_prices,
-                    soup if "soup" in locals() else None, final_url
+                    soup if "soup" in locals() else None, final_url,
+                    product_terms=product_terms
                 ),
                 "contact_pages_checked": [
                     {key: value for key, value in item.items() if key != "text"}
@@ -1081,7 +1108,8 @@ def extract_page(url, session, product_terms=None):
                 "locality_verification_status": (
                     "evidence_found" if extract_commercial_signals(
                         page_text, normalized_prices,
-                        soup if "soup" in locals() else None, final_url
+                        soup if "soup" in locals() else None, final_url,
+                        product_terms=product_terms
                     ).get("iran_local_presence") else "not_established_from_checked_pages"
                 ),
             },
