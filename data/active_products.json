@@ -1,0 +1,5 @@
+{
+  "enabled": false,
+  "active_products": [],
+  "note": "Closed by default. Only products explicitly introduced and activated by the user may be searched."
+}
