@@ -1020,6 +1020,17 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(items[0]["unit"], "45kg_pack")
         self.assertFalse(items[0]["review_required"])
 
+    def test_tiered_quantity_prices_keep_per_kg_unit_without_fake_bulk_packaging(self):
+        from scripts.price_normalizer import normalize_price_evidence
+        items = normalize_price_evidence(
+            "شکر هر کیلو ۲۲,۵۰۰ تومان از ۱۰۰ کیلو تا ۳۰۰ کیلویی ۲۱,۵۰۰ تومان "
+            "از ۳۰۰ کیلو تا ۱۰۰۰ کیلو ۲۱,۰۰۰ تومان",
+            product_terms=["شکر", "sugar"]
+        )
+        self.assertEqual([item["amount"] for item in items], [22500.0, 21500.0, 21000.0])
+        self.assertEqual([item["unit"] for item in items], ["kg", "kg", "kg"])
+        self.assertTrue(all(item["packaging"] is None for item in items))
+
     def test_sugar_substitute_prices_are_not_sugar_commodity_prices(self):
         from scripts.price_normalizer import normalize_price_evidence
         items = normalize_price_evidence(
@@ -1161,6 +1172,26 @@ class FactoryRFQSignalTests(unittest.TestCase):
         )
         self.assertIn("importer", signals["supplier_roles"])
         self.assertNotIn("manufacturer", signals["supplier_roles"])
+
+    def test_stale_jalali_and_gregorian_price_dates_are_detected(self):
+        self.assertTrue(
+            page_extractor.is_stale_price_reference(
+                "قیمت شکر در تاریخ ۱۴۰۱/۱۲/۰۶",
+                now=date(2026, 12, 25)
+            )
+        )
+        self.assertFalse(
+            page_extractor.is_stale_price_reference(
+                "قیمت روز شکر ۱۴۰۵/۱۰/۰۴",
+                now=date(2026, 12, 25)
+            )
+        )
+        self.assertFalse(
+            page_extractor.is_stale_price_reference(
+                "price updated 2026-12-25",
+                now=date(2026, 12, 25)
+            )
+        )
 
     def test_non_toman_and_global_reference_prices_are_quarantined(self):
         prices = [
