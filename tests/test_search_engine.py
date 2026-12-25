@@ -452,7 +452,7 @@ class DatabaseTests(unittest.TestCase):
                 return None
 
         response = FakeRobotsResponse()
-        session = Mock()
+        session = type("FakeSession", (), {})()
         with patch.object(page_extractor, "public_http_url", return_value=True), \
              patch.object(page_extractor, "safe_get", return_value=response):
             allowed = page_extractor.robots_allowed(
