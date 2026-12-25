@@ -66,9 +66,11 @@ def main():
         """)
     ]
     page_stats = {}
+    page_columns = set()
     if con.execute("""
         SELECT 1 FROM sqlite_master WHERE type='table' AND name='page_fetches'
     """).fetchone():
+        page_columns = {row[1] for row in con.execute("PRAGMA table_info(page_fetches)")}
         for row in con.execute("""
             SELECT status, COUNT(*) AS count
             FROM page_fetches GROUP BY status ORDER BY count DESC
@@ -185,16 +187,23 @@ def main():
         run_fresh_metrics["search_results_found"] = con.execute("""
             SELECT COUNT(*) FROM search_results WHERE found_at >= ?
         """, (run_started_at,)).fetchone()[0]
-        if con.execute("""
-            SELECT 1 FROM sqlite_master WHERE type='table' AND name='page_fetches'
-        """).fetchone():
-            run_fresh_metrics["pages_fetched"] = con.execute("""
-                SELECT COUNT(*) FROM page_fetches WHERE fetched_at >= ?
-            """, (run_started_at,)).fetchone()[0]
-            run_fresh_metrics["pages_with_seller"] = con.execute("""
-                SELECT COUNT(*) FROM page_fetches
-                WHERE fetched_at >= ? AND COALESCE(seller,'') <> ''
-            """, (run_started_at,)).fetchone()[0]
+        if page_columns:
+            if {"run_id", "run_attempt"}.issubset(page_columns):
+                run_fresh_metrics["pages_fetched"] = con.execute("""
+                    SELECT COUNT(*) FROM page_fetches WHERE run_id=? AND run_attempt=?
+                """, (current_run_id, current_run_attempt)).fetchone()[0]
+                run_fresh_metrics["pages_with_seller"] = con.execute("""
+                    SELECT COUNT(*) FROM page_fetches
+                    WHERE run_id=? AND run_attempt=? AND COALESCE(seller,'') <> ''
+                """, (current_run_id, current_run_attempt)).fetchone()[0]
+            else:
+                run_fresh_metrics["pages_fetched"] = con.execute("""
+                    SELECT COUNT(*) FROM page_fetches WHERE fetched_at >= ?
+                """, (run_started_at,)).fetchone()[0]
+                run_fresh_metrics["pages_with_seller"] = con.execute("""
+                    SELECT COUNT(*) FROM page_fetches
+                    WHERE fetched_at >= ? AND COALESCE(seller,'') <> ''
+                """, (run_started_at,)).fetchone()[0]
         if price_evidence_total:
             run_fresh_metrics["price_evidence_observations"] = con.execute("""
                 SELECT COUNT(*) FROM price_evidence WHERE observed_at >= ?
