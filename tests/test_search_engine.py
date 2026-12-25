@@ -233,8 +233,12 @@ class DatabaseTests(unittest.TestCase):
         ], day=date(2026, 12, 25), daily_limit=50)
         self.assertEqual(len(selected), 4)
 
-    def test_only_verified_working_providers_are_active(self):
-        self.assertEqual(set(ACTIVE_ENGINES), {"bing", "google_news", "duckduckgo"})
+    def test_active_providers_cover_all_configured_nonblocked_search_engines(self):
+        self.assertEqual(
+            set(ACTIVE_ENGINES),
+            {"bing", "google_news", "duckduckgo", "yahoo", "startpage", "ecosia"}
+        )
+        self.assertNotIn("mojeek", ACTIVE_ENGINES)  # Known HTTP 403 from hosted runner.
 
     def test_private_and_local_urls_are_blocked(self):
         self.assertFalse(public_http_url("http://127.0.0.1/admin"))
