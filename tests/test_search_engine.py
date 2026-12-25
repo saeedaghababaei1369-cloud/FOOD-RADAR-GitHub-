@@ -1036,6 +1036,22 @@ class FactoryRFQSignalTests(unittest.TestCase):
         self.assertTrue(signals["commercial_offer_without_public_price"])
         self.assertTrue(signals["quote_required"])
 
+    def test_daily_query_budget_is_shared_across_repeated_runs(self):
+        from scripts.search_engine_v2 import apply_daily_query_budget
+        queries = ["broad sugar", "sugar supplier", "sugar channel"]
+        self.assertEqual(
+            apply_daily_query_budget(queries, {"broad sugar"}, 3),
+            ["sugar supplier", "sugar channel"]
+        )
+        self.assertEqual(
+            apply_daily_query_budget(queries, set(queries), 3),
+            []
+        )
+        self.assertEqual(
+            apply_daily_query_budget(queries, set(), 0),
+            []
+        )
+
     def test_daily_queries_cover_broad_supplier_and_channel_lanes(self):
         queries = [
             "شکر عمده فروشی قیمت روز ایران",
