@@ -30,7 +30,8 @@ MAX_IMAGE_BYTES = 4 * 1024 * 1024
 IMAGE_HINTS = (
     "sugar", "shakar", "شکر", "قند", "bag", "sack", "گونی",
     "warehouse", "انبار", "truck", "تریلی", "factory", "کارخانه",
-    "product", "محصول", "pack", "بسته"
+    "product", "محصول", "pack", "بسته", "manufacturer", "plant",
+    "mill", "refinery", "گواهی کارخانه", "خط تولید", "تولیدکننده"
 )
 IMAGE_SKIP_HINTS = ("avatar", "icon", "favicon", "tracking", "pixel", "spacer")
 
@@ -117,6 +118,16 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
             signals["bulk_or_tonnage_claim"]
             or signals["factory_or_direct_claim"]
             or signals["price_on_contact_claim"]
+        )
+    )
+    signals["factory_lead_without_public_price"] = bool(
+        signals["price_missing"] and signals["manufacturer_or_factory_claim"]
+    )
+    signals["rfq_link_available"] = bool(signals["rfq_or_sales_links"])
+    signals["public_contact_available"] = bool(signals["contact_emails"])
+    signals["quote_required"] = bool(
+        signals["price_missing"] and (
+            signals["manufacturer_or_factory_claim"] or signals["price_on_contact_claim"]
         )
     )
     return signals
