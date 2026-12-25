@@ -423,6 +423,16 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(rows[3][0], "high_potential")
         con.close()
 
+    def test_marketplace_listing_is_review_until_vendor_identity_is_extracted(self):
+        status, reason = classify_result(
+            "خرید عمده شکر سفید ۵۰ کیلویی",
+            "فروش شکر عمده از غرفه‌داران",
+            "https://basalam.com/cat/grocery/sugar", 48,
+            expected_category="sugar"
+        )
+        self.assertEqual(status, "review")
+        self.assertEqual(reason, "marketplace_listing_requires_vendor_identity")
+
     def test_news_publisher_ir_domain_is_not_seller_locality(self):
         from scripts.search_engine_v2 import iran_locality_evidence
         evidence = iran_locality_evidence(
@@ -1239,6 +1249,9 @@ class FactoryRFQSignalTests(unittest.TestCase):
         self.assertEqual(source_type_for_url("https://snn.ir/fa/news/1"), "news_publisher")
         self.assertEqual(source_type_for_url("https://jooyeshgar.com/product/1"), "marketplace_or_directory")
         self.assertEqual(source_type_for_url("https://alanchand.com/agriculture/sugar"), "price_aggregator")
+        self.assertEqual(source_type_for_url("https://gostaresh.news/news/1"), "news_publisher")
+        self.assertEqual(source_type_for_url("https://www.digikala.com/search/category-sugar"), "marketplace_or_directory")
+        self.assertEqual(source_type_for_url("https://parsiano.ir/listing/1"), "marketplace_or_directory")
 
     def test_explicit_company_name_can_be_extracted_from_business_title(self):
         self.assertEqual(
@@ -1250,6 +1263,10 @@ class FactoryRFQSignalTests(unittest.TestCase):
         self.assertEqual(
             page_extractor.seller_name_from_title("قیمت شکر عمده امروز | قیمت قند و شکر ایران"),
             ""
+        )
+        self.assertEqual(
+            page_extractor.seller_name_from_title("شکر سفید خوراکی | زاندس"),
+            "زاندس"
         )
 
     def test_supplier_roles_are_scoped_to_active_product_context(self):
