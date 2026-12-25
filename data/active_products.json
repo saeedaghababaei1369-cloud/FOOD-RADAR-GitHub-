@@ -3,5 +3,5 @@
   "active_products": [
     "sugar"
   ],
-  "note": "User explicitly activated sugar only. Search only sugar until user changes the active list. Extraction-only validation run: the shared daily search cap is already consumed, so this run should perform no additional search-provider requests while applying the latest seller-source, locality, stale-price, domestic-price, and legacy-record migrations."
+  "note": "User explicitly activated sugar only. Search only sugar. The shared daily cap is now enforced across workflow runs; six distinct sugar queries were already consumed by earlier runs today under the previous per-run limit. Do not issue more search-provider requests today. This run should only reclassify legacy news/marketplace/aggregator results, migrate seller and price quality, and extract pending public pages."
 }
