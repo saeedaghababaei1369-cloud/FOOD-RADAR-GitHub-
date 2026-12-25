@@ -1022,6 +1022,20 @@ def extract_linked_contact_pages(soup, page_url, session, max_pages=3):
     return pages, combined_soup
 
 
+def seller_name_from_title(title):
+    """Extract only explicit company/brand labels, not generic page headlines."""
+    value = re.sub(r"\\s+", " ", title or "").strip()
+    if not value:
+        return ""
+    match = re.search(
+        r"((?:شرکت|گروه صنعتی|گروه|بازرگانی|کارخانه قند|کارخانه شکر)\\s+[^|،,؛-]{2,60})",
+        value
+    )
+    if match:
+        return match.group(1).strip(" -|،,؛")
+    return ""
+
+
 def extract_page(url, session, product_terms=None):
     if not public_http_url(url):
         return None, "blocked_non_public_or_invalid_url"
@@ -1078,7 +1092,6 @@ def extract_page(url, session, product_terms=None):
             for selector in (
                 'meta[property="og:site_name"]',
                 'meta[name="application-name"]',
-                'meta[name="author"]',
             ):
                 tag = soup.select_one(selector)
                 if tag and tag.get("content"):
@@ -1086,7 +1099,8 @@ def extract_page(url, session, product_terms=None):
                     if site_name:
                         break
             seller = structured["sellers"][0] if structured["sellers"] else (
-                site_name if source_kind == "business_website" else ""
+                (site_name or seller_name_from_title(title))
+                if source_kind == "business_website" else ""
             )
             if source_kind in ("news_publisher", "research_publisher", "price_aggregator"):
                 seller = ""
