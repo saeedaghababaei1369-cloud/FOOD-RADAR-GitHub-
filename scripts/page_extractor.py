@@ -745,17 +745,6 @@ def migrate_non_supplier_page_records(con):
         SELECT url,seller,normalized_prices,commercial_signals
         FROM page_fetches
     """).fetchall()
-    platform_names = {
-        "buskool.com": ("باسکول", "buskool"),
-        "divar.ir": ("دیوار", "divar"),
-        "sheypoor.com": ("شیپور", "sheypoor"),
-        "torob.com": ("ترب", "torob"),
-        "basalam.com": ("باسلام", "basalam"),
-        "parscenter.com": ("پارس سنتر", "parscenter"),
-        "jooyeshgar.com": ("جویشگر", "jooyeshgar"),
-        "panikad.com": ("پانیکاد", "panikad"),
-        "eforosh.com": ("ایفروش", "eforosh"),
-    }
     for row in rows:
         url, seller, raw_prices, raw_signals = row
         source_kind = source_type_for_url(url)
@@ -805,7 +794,7 @@ def migrate_non_supplier_page_records(con):
             signals["iran_local_presence"] = bool(evidence)
             signals["source_role"] = source_kind
             signals["source_is_not_supplier"] = False
-            if any(name in (seller or "").casefold() for name in platform_names.get(host, ())):
+            if is_platform_brand_seller(url, seller):
                 seller = ""
             changed = True
         if changed:
