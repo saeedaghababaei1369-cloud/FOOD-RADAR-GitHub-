@@ -180,15 +180,26 @@ def classify_result(title, snippet, url, score):
     products = [w for w in PRODUCT_TERMS if _term_present(text, w)]
     trade = [w for w in TRADE_TERMS if _term_present(text, w)]
     logistics = [w for w in LOGISTICS_TERMS if _term_present(text, w)]
+    # Generic stock/warehouse/dispatch words are not independent proof of a sale.
+    distribution_only = {
+        "انبار", "پخش", "بارگیری", "تناژ", "موجودی", "عرضه",
+        "بار فله", "بار کیسه ای", "حمل بار", "باربری", "بارانداز",
+        "warehouse", "distribution center", "distribution centre",
+        "truck unloading", "truck fleet", "weighbridge", "loading bay",
+        "bulk terminal", "warehouse dispatch", "cargo handling",
+        "armazém", "distribuição", "caminhão", "descarga de caminhão",
+        "مستودع", "شاحنات", "تفريغ الشاحنات", "مركز توزيع"
+    }
+    direct_trade = [w for w in trade if w not in distribution_only]
     negatives = [w for w in NEGATIVE if _term_present(text, w)]
     if negatives and not products:
         return "irrelevant", "unrelated_topic:" + ",".join(negatives[:3])
     domain = (urlparse(url).hostname or "").lower()
     if domain == "news.google.com" and products:
         return "review", "news_aggregator_requires_original_source"
-    if products and logistics and not trade:
+    if products and logistics and not direct_trade:
         return "review", "product_and_distribution_logistics_clue"
-    if products and trade and score >= 12:
+    if products and direct_trade and score >= 12:
         return "high_potential", "product_and_trade_intent"
     if products and score >= 5:
         return "review", "product_match_requires_supplier_verification"

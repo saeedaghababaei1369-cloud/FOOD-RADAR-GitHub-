@@ -332,14 +332,14 @@ class DatabaseTests(unittest.TestCase):
 
     def test_logistics_clue_surfaces_quiet_distribution_lead_as_review(self):
         score, reason, _ = score_result(
-            "انبار شکر و تخلیه کامیون",
-            "مرکز پخش و بارگیری تناژ",
+            "کامیون حامل شکر و تخلیه بار",
+            "ورودی کامیون و باسکول محموله",
             "https://example.ir/warehouse"
         )
         self.assertIn("distribution_logistics_clue", reason)
         status, why = classify_result(
-            "انبار شکر و تخلیه کامیون",
-            "مرکز پخش و بارگیری تناژ",
+            "کامیون حامل شکر و تخلیه بار",
+            "ورودی کامیون و باسکول محموله",
             "https://example.ir/warehouse",
             score
         )
