@@ -8,7 +8,6 @@ on:
   push:
     paths:
       - "data/active_products.json"
-      - ".github/workflows/scheduled-radar.yml"
 
 permissions:
   contents: read
