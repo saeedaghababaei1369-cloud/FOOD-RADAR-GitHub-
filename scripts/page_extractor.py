@@ -246,6 +246,12 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
             if item.get("currency") == "IRR_TOMAN"
             and item.get("unit")
             and not item.get("review_required")
+            and not (
+                item.get("currency") == "IRR_TOMAN"
+                and item.get("unit") == "kg"
+                and item.get("amount") is not None
+                and item.get("amount") <= 1000
+            )
             and iran_local_presence
             and not source_is_not_supplier
             and not is_global_price_reference(item.get("raw_evidence"))
