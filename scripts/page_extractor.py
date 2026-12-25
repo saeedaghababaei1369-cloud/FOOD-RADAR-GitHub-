@@ -809,6 +809,7 @@ def extract_page(url, session):
         if final_url != url and not robots_allowed(final_url, session):
             return None, "redirect_target_robots_disallowed"
         content_type = response.headers.get("Content-Type", "").lower()
+        source_kind = source_type_for_url(final_url)
         is_pdf = "application/pdf" in content_type or final_url.lower().endswith(".pdf")
         is_image = content_type.startswith("image/")
         structured = {"products": [], "sellers": [], "offers": []}
@@ -853,7 +854,6 @@ def extract_page(url, session):
                     site_name = tag["content"].strip()
                     if site_name:
                         break
-            source_kind = source_type_for_url(final_url)
             seller = structured["sellers"][0] if structured["sellers"] else (
                 site_name if source_kind == "business_website" else ""
             )
@@ -862,10 +862,19 @@ def extract_page(url, session):
             for tag in soup(["script", "style", "noscript", "svg"]):
                 tag.decompose()
             page_text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
-            visual_evidence = extract_image_evidence(soup, final_url, session)
-            contact_pages, contact_soup = extract_linked_contact_pages(
-                soup, final_url, session, max_pages=3
+            # Publisher and research pages are evidence sources, not supplier websites.
+            # Do not spend crawler/OCR requests on their generic images or contact pages.
+            visual_evidence = (
+                [] if source_kind in ("news_publisher", "research_publisher")
+                else extract_image_evidence(soup, final_url, session)
             )
+            if source_kind == "business_website":
+                contact_pages, contact_soup = extract_linked_contact_pages(
+                    soup, final_url, session, max_pages=3
+                )
+            else:
+                contact_pages = []
+                contact_soup = BeautifulSoup("<div></div>", "html.parser")
             contact_text = " ".join(
                 item.get("text", "") for item in contact_pages if item.get("status") == "read"
             )
