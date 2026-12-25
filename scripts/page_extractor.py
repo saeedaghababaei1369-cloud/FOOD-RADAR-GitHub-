@@ -62,6 +62,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         text or "", re.I
     )
     rfq_links = []
+    phone_candidates = []
     if soup is not None and page_url:
         for anchor in soup.find_all("a", href=True):
             label = " ".join((anchor.get_text(" ", strip=True), anchor.get("title", ""),
@@ -72,6 +73,9 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
                     r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", raw_href, re.I
                 ))
                 continue
+            if raw_href.lower().startswith("tel:"):
+                phone_candidates.append(raw_href[4:].split("?", 1)[0].strip())
+                continue
             href = urljoin(page_url, raw_href)
             hint = f"{label} {href}".lower()
             if any(term in hint for term in (
@@ -81,11 +85,19 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
             )):
                 if urlparse(href).scheme in ("http", "https") and href not in rfq_links:
                     rfq_links.append(href)
+        for form in soup.find_all("form", action=True):
+            action = urljoin(page_url, form["action"].strip())
+            hint = f"{form.get('id', '')} {form.get('class', '')} {action}".lower()
+            if any(term in hint for term in ("rfq", "quote", "quotation", "inquiry", "enquiry", "contact", "sales")):
+                if urlparse(action).scheme in ("http", "https") and action not in rfq_links:
+                    rfq_links.append(action)
     emails = sorted(set(email_candidates))[:30]
+    phones_from_links = sorted(set(phone_candidates))[:30]
     signals = {
         "manufacturer_or_factory_claim": manufacturer_claim,
         "capacity_claims": capacity_claims[:20],
         "contact_emails": emails,
+        "contact_phones": phones_from_links,
         "rfq_or_sales_links": rfq_links[:30],
         "bulk_or_tonnage_claim": any(term in clean for term in (
             "تناژ", "تناژ بالا", "تن در", "هر تن", "محموله", "بار عمده",
@@ -124,7 +136,9 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         signals["price_missing"] and signals["manufacturer_or_factory_claim"]
     )
     signals["rfq_link_available"] = bool(signals["rfq_or_sales_links"])
-    signals["public_contact_available"] = bool(signals["contact_emails"])
+    signals["public_contact_available"] = bool(
+        signals["contact_emails"] or signals["contact_phones"]
+    )
     signals["quote_required"] = bool(
         signals["price_missing"] and (
             signals["manufacturer_or_factory_claim"] or signals["price_on_contact_claim"]
