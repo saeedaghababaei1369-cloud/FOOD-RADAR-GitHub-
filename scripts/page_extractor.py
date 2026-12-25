@@ -953,7 +953,7 @@ PLATFORM_BRAND_NAMES = {
 
 def normalize_identity_text(value):
     value = (value or "").casefold().replace("\u200c", "").replace("\u200f", "")
-    return re.sub(r"\\s+", "", value)
+    return re.sub(r"\s+", "", value)
 
 
 def is_platform_brand_seller(url_or_host, seller):
