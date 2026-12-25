@@ -21,6 +21,11 @@ MARKET_CHANNELS = {
                      "fabric_softener", "household_cleaners"],
         "customers": ["supermarkets", "grocery_stores", "high_footfall_retail"],
     },
+    "personal_care_cosmetics": {
+        "label_fa": "لوازم آرایشی و بهداشتی شخصی",
+        "products": [],  # kept separate; product list will be populated from market evidence
+        "customers": ["cosmetics_shops", "supermarkets", "pharmacies", "high_footfall_retail"],
+    },
     "baby_and_feminine_care": {
         "label_fa": "پوشک و بهداشت بانوان",
         "products": ["baby_diapers", "sanitary_pads"],
