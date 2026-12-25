@@ -627,6 +627,7 @@ class FactoryRFQSignalTests(unittest.TestCase):
     def test_sugar_category_supports_turkish_and_russian_terms(self):
         self.assertEqual(detect_product_category("şeker fabrikası ihracat"), "sugar")
         self.assertEqual(detect_product_category("сахарный завод экспорт"), "sugar")
+        self.assertEqual(detect_product_category("چای سیاه CTC عمده"), "tea")
 
 
 if __name__ == "__main__":
