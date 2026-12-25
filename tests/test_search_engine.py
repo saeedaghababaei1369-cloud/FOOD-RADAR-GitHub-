@@ -289,13 +289,23 @@ class DatabaseTests(unittest.TestCase):
         cases = {
             "Bulk basmati rice exporter": "rice",
             "فروش روغن آفتابگردان عمده": "vegetable_oil",
-            "yellow corn maize supplier": "corn",
-            "فروش عدس و نخود تناژ": "lentils",
-            "skimmed milk powder bulk": "milk_powder",
+            "فروش عدس عمده": "lentils",
+            "فروش لپه آذرشهری": "split_peas",
+            "کنسرو ماهی تن عمده": "canned_tuna",
+            "فروش رب گوجه فرنگی": "tomato_paste",
+            "پخش ادویه زردچوبه و فلفل": "spices",
+            "فروش نشاسته ذرت خوراکی": "starch",
+            "فروش ویفر شکلاتی عمده": "wafers",
+            "قهوه فوری عمده": "coffee",
         }
         for text, expected in cases.items():
             with self.subTest(text=text):
                 self.assertEqual(detect_product_category(text), expected)
+
+    def test_primary_distribution_catalog_has_30_shelf_stable_categories(self):
+        from scripts.search_engine_v2 import PRODUCT_CATEGORIES
+        self.assertEqual(len(PRODUCT_CATEGORIES), 30)
+        self.assertFalse({"wheat", "flour", "poultry", "corn", "soybean", "milk_powder"}.intersection(PRODUCT_CATEGORIES))
 
     def test_normalizes_explicit_prices_without_guessing_units(self):
         from scripts.price_normalizer import normalize_price_evidence
