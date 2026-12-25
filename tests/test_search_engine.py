@@ -231,6 +231,18 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(status, "review")
         self.assertEqual(reason, "supplier_candidate_location_requires_verification")
 
+    def test_search_provider_challenges_are_not_reported_as_empty_results(self):
+        from scripts.search_engine_v2 import provider_challenge_reason
+        self.assertIn(
+            "unfortunately, bots use",
+            provider_challenge_reason("Unfortunately, bots use DuckDuckGo too.")
+        )
+        self.assertIn(
+            "anubis could not load",
+            provider_challenge_reason("Anubis could not load its JavaScript.")
+        )
+        self.assertEqual(provider_challenge_reason("No results found"), "")
+
     def test_sugar_query_does_not_promote_other_product_category(self):
         from scripts.search_engine_v2 import score_result
         score, _, _ = score_result(
