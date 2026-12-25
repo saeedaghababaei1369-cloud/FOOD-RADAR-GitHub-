@@ -314,15 +314,29 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(covered, set(PRODUCT_CATEGORIES))
         self.assertEqual(len(selected), 50)
 
-    def test_primary_distribution_catalog_has_30_shelf_stable_categories(self):
+    def test_flexible_catalog_includes_user_priority_products(self):
+        from scripts.market_taxonomy import MARKET_CHANNELS, CUSTOMER_SEGMENTS
         from scripts.search_engine_v2 import PRODUCT_CATEGORIES
-        self.assertEqual(len(PRODUCT_CATEGORIES), 30)
-        self.assertFalse({"wheat", "flour", "poultry", "corn", "soybean", "milk_powder"}.intersection(PRODUCT_CATEGORIES))
+        required = {
+            "eggs", "soft_drinks", "laundry_detergent", "soap", "bleach",
+            "baby_diapers", "sanitary_pads", "dairy", "meat", "poultry",
+            "sausages", "cold_cuts", "starch", "spices", "nuts", "dried_fruits",
+        }
+        self.assertTrue(required.issubset(PRODUCT_CATEGORIES))
+        self.assertIn("eggs", MARKET_CHANNELS["food_distribution_core"]["products"])
+        self.assertIn("soft_drinks", MARKET_CHANNELS["food_distribution_core"]["products"])
+        self.assertIn("household_cleaning", MARKET_CHANNELS)
+        self.assertNotEqual(
+            MARKET_CHANNELS["household_cleaning"]["label_fa"],
+            "لوازم آرایشی و بهداشتی"
+        )
+        self.assertIn("supermarkets", CUSTOMER_SEGMENTS)
+        self.assertIn("restaurants", MARKET_CHANNELS["food_distribution_core"]["customers"])
+        self.assertIn("supermarkets", MARKET_CHANNELS["meat_poultry"]["customers"])
+        self.assertIn("supermarkets", MARKET_CHANNELS["processed_meat"]["customers"])
+        self.assertIn("expiry_date_and_shelf_life_review",
+                      MARKET_CHANNELS["jam_and_preserves"]["operating_note"])
 
-    def test_primary_distribution_catalog_has_30_shelf_stable_categories(self):
-        from scripts.search_engine_v2 import PRODUCT_CATEGORIES
-        self.assertEqual(len(PRODUCT_CATEGORIES), 30)
-        self.assertFalse({"wheat", "flour", "poultry", "corn", "soybean", "milk_powder"}.intersection(PRODUCT_CATEGORIES))
 
     def test_normalizes_explicit_prices_without_guessing_units(self):
         from scripts.price_normalizer import normalize_price_evidence
