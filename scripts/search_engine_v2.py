@@ -82,8 +82,8 @@ def select_daily_queries(queries, day=None, daily_limit=None):
                 selected.append(query)
                 selected_set.add(query)
 
-    # Second pass rotates priority daily, so the 50-query cap does not permanently
-    # starve the last categories when the catalog contains more than 25 categories.
+    # Second pass rotates priority daily within the remaining capacity, so
+    # categories with multiple queries receive fair follow-up coverage.
     if len(selected) < daily_limit and categories:
         offset = day_index % len(categories)
         rotated = categories[offset:] + categories[:offset]
