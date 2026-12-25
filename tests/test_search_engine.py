@@ -307,6 +307,11 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(len(PRODUCT_CATEGORIES), 30)
         self.assertFalse({"wheat", "flour", "poultry", "corn", "soybean", "milk_powder"}.intersection(PRODUCT_CATEGORIES))
 
+    def test_primary_distribution_catalog_has_30_shelf_stable_categories(self):
+        from scripts.search_engine_v2 import PRODUCT_CATEGORIES
+        self.assertEqual(len(PRODUCT_CATEGORIES), 30)
+        self.assertFalse({"wheat", "flour", "poultry", "corn", "soybean", "milk_powder"}.intersection(PRODUCT_CATEGORIES))
+
     def test_normalizes_explicit_prices_without_guessing_units(self):
         from scripts.price_normalizer import normalize_price_evidence
         parsed = normalize_price_evidence("Offer: USD 520 per metric ton; ۴۵۰۰۰ تومان هر کیلو; ۹۰۰۰۰۰ تومان کیسه ۵۰ کیلویی")
