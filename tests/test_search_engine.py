@@ -532,5 +532,40 @@ class DatabaseTests(unittest.TestCase):
         self.assertGreater(len(selected), 34)
 
 
+class FactoryRFQSignalTests(unittest.TestCase):
+    def test_factory_without_public_price_is_kept_as_quote_lead(self):
+        from scripts.page_extractor import extract_commercial_signals
+        signals = extract_commercial_signals(
+            "Brazilian sugar manufacturer. Request a quote for bulk orders.",
+            normalized_prices=[]
+        )
+        self.assertTrue(signals["manufacturer_or_factory_claim"])
+        self.assertTrue(signals["price_missing"])
+        self.assertTrue(signals["price_on_contact_claim"])
+        self.assertTrue(signals["factory_or_direct_claim"])
+
+    def test_capacity_email_and_rfq_link_are_extracted_as_evidence(self):
+        from bs4 import BeautifulSoup
+        from scripts.page_extractor import extract_commercial_signals
+        soup = BeautifulSoup("""
+          <a href="/export/request-quote">Request a quote</a>
+          <a href="mailto:sales@example.com">Sales</a>
+        """, "html.parser")
+        signals = extract_commercial_signals(
+            "کارخانه تولید شکر ظرفیت تولید ۵۰۰۰۰ تن در سال sales@example.com",
+            [], soup, "https://factory.example.com/products"
+        )
+        self.assertTrue(signals["manufacturer_or_factory_claim"])
+        self.assertTrue(signals["capacity_claims"])
+        self.assertIn("sales@example.com", signals["contact_emails"])
+        self.assertIn("https://factory.example.com/export/request-quote",
+                      signals["rfq_or_sales_links"])
+        self.assertTrue(signals["price_missing"])
+
+    def test_sugar_category_supports_turkish_and_russian_terms(self):
+        self.assertEqual(detect_product_category("şeker fabrikası ihracat"), "sugar")
+        self.assertEqual(detect_product_category("сахарный завод экспорт"), "sugar")
+
+
 if __name__ == "__main__":
     unittest.main()
