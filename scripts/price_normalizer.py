@@ -101,7 +101,10 @@ def normalize_price_evidence(raw_text, product_terms=None):
         context_start = max(0, start - 160) if range_continuation or not prior_end else max(prior_end, start - 160)
         context_end = min(len(text), end + 55)
         context = text[context_start:context_end]
-        unit_start = max(0, start - 55) if range_continuation or not prior_end else max(prior_end, start - 55)
+        unit_start = (
+            max(0, start - 140) if range_continuation
+            else max(prior_end, start - 55)
+        )
         unit_context = text[unit_start:min(len(text), end + 55)].strip()
         previous_end = max(previous_end, end)
 
