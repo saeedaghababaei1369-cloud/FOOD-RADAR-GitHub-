@@ -79,6 +79,59 @@ class DatabaseTests(unittest.TestCase):
             "research_publisher"
         )
 
+    def test_platform_brand_matching_handles_zero_width_joiners(self):
+        self.assertTrue(
+            page_extractor.is_platform_brand_seller(
+                "https://www.parscenter.com/Products/Sugar",
+                "پارس‌سنتر"
+            )
+        )
+        self.assertFalse(
+            page_extractor.is_platform_brand_seller(
+                "https://www.parscenter.com/Products/Sugar",
+                "شرکت نمونه شکر"
+            )
+        )
+
+    def test_only_verified_domestic_seller_price_enters_price_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "radar.db"
+            con = sqlite3.connect(db_path)
+            page_extractor.ensure_schema(con)
+            result = {
+                "url": "https://supplier.example.ir/sugar",
+                "domain": "supplier.example.ir",
+                "title": "شرکت نمونه فروش شکر",
+                "seller": "شرکت نمونه",
+                "products": ["شکر"],
+                "structured_offers": [],
+                "prices": ["هر کیلو شکر ۱۸۰,۰۰۰ تومان"],
+                "commercial_terms": {},
+                "visual_evidence": [],
+                "commercial_signals": {
+                    "iran_local_presence": True,
+                    "source_is_not_supplier": False,
+                    "seller_identity_verified": True
+                },
+                "normalized_prices": [{
+                    "product": "شکر",
+                    "amount": 180000,
+                    "currency": "IRR_TOMAN",
+                    "unit": "kg",
+                    "raw_evidence": "هر کیلو شکر ۱۸۰,۰۰۰ تومان",
+                    "review_required": False,
+                    "review_reasons": [],
+                    "confidence": 0.92
+                }]
+            }
+            page_extractor.store_fetch(con, result, "http_200")
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM price_history").fetchone()[0], 1)
+            row = con.execute(
+                "SELECT seller,currency,unit,quality_status FROM price_history"
+            ).fetchone()
+            self.assertEqual(row, ("شرکت نمونه", "IRR_TOMAN", "kg", "trusted"))
+            con.close()
+
     def test_legacy_publisher_and_aggregator_pages_are_not_sellers(self):
         import json
         import sqlite3
