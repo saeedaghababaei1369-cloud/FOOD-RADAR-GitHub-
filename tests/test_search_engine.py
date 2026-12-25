@@ -336,6 +336,40 @@ class DatabaseTests(unittest.TestCase):
         )
         self.assertIn("iran_business_location_context", evidence)
 
+    def test_legacy_search_rows_reclassify_news_and_price_aggregators(self):
+        import sqlite3
+        from scripts.search_engine_v2 import reclassify_known_non_supplier_results
+        con = sqlite3.connect(":memory:")
+        con.execute("""
+            CREATE TABLE search_results(
+                id INTEGER PRIMARY KEY,title TEXT,snippet TEXT,url TEXT,
+                relevance_score INTEGER,product_category TEXT,
+                quality_status TEXT,quality_reason TEXT,relevance_reason TEXT
+            )
+        """)
+        con.executemany("""
+            INSERT INTO search_results
+            (id,title,snippet,url,relevance_score,product_category,
+             quality_status,quality_reason,relevance_reason)
+            VALUES(?,?,?,?,?,?,?,?,?)
+        """, [
+            (1, "عرضه شکر در بازار", "فروش شکر عمده", "https://snn.ir/news/1",
+             45, "sugar", "high_potential", "old", "old"),
+            (2, "قیمت شکر خام امروز", "قیمت لحظه‌ای شکر", "https://alanchand.com/sugar",
+             42, "sugar", "high_potential", "old", "old"),
+            (3, "فروش شکر عمده", "تأمین مستقیم شکر", "https://supplier.example.ir/sugar",
+             40, "sugar", "high_potential", "old", "old"),
+        ])
+        self.assertEqual(reclassify_known_non_supplier_results(con), 2)
+        rows = {
+            row[0]: (row[1], row[2])
+            for row in con.execute("SELECT id,quality_status,quality_reason FROM search_results")
+        }
+        self.assertEqual(rows[1], ("review", "news_publisher_not_supplier"))
+        self.assertEqual(rows[2], ("review", "price_aggregator_not_supplier"))
+        self.assertEqual(rows[3][0], "high_potential")
+        con.close()
+
     def test_news_publisher_ir_domain_is_not_seller_locality(self):
         from scripts.search_engine_v2 import iran_locality_evidence
         evidence = iran_locality_evidence(
