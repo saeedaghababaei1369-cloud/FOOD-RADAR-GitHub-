@@ -101,13 +101,29 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         re.search(r"(?:\\+?98|0098)", phone) for phone in phones_from_links
     ):
         local_evidence.append("iranian_phone_number")
-    if re.search(r"(?:آدرس|نشانی|دفتر مرکزی|کارخانه در|واقع در).{0,45}(?:ایران|تهران|اصفهان|تبریز|مشهد|شیراز|کرج|اهواز|اراک)", clean):
+    if re.search(r"(?:آدرس|نشانی|دفتر مرکزی|کارخانه در|واقع در).{0,60}(?:ایران|تهران|اصفهان|تبریز|مشهد|شیراز|کرج|اهواز|اراک|قم|یزد|قزوین|بندرعباس|رشت)", clean):
         local_evidence.append("iranian_address_or_location_text")
+    if any(city in clean for city in ("تهران","اصفهان","تبریز","مشهد","شیراز","کرج","اهواز","اراک","قم","یزد","قزوین","بندرعباس","رشت")):
+        local_evidence.append("iranian_city_mention")
     if re.search(r"(?:located|based|head office|factory)\\s+(?:in|at)\\s+iran", clean):
         local_evidence.append("iran_location_text")
     iran_local_presence = bool(local_evidence)
+    role_terms = {
+        "manufacturer": ("تولیدکننده", "تولید کننده", "کارخانه", "تولید مستقیم", "manufacturer", "producer", "factory", "mill", "refinery"),
+        "importer": ("واردکننده", "وارد کننده", "شرکت واردات", "importer", "import company"),
+        "distributor": ("پخش کننده", "پخش‌کننده", "شرکت پخش", "توزیع کننده", "توزیع‌کننده", "distributor", "distribution company"),
+        "wholesaler": ("عمده فروش", "عمده‌فروش", "بنکدار", "بنک‌دار", "wholesaler", "wholesale"),
+        "retailer": ("خرده فروش", "خرده‌فروش", "فروشگاه", "retailer", "retail shop"),
+        "exporter": ("صادرکننده", "صادر کننده", "exporter", "export company"),
+    }
+    supplier_roles = [
+        role for role, terms in role_terms.items()
+        if any(term in clean for term in terms)
+    ]
     signals = {
         "manufacturer_or_factory_claim": manufacturer_claim,
+        "supplier_roles": supplier_roles,
+        "role_evidence_is_claim_only": True,
         "iran_local_presence": iran_local_presence,
         "iran_local_presence_evidence": local_evidence,
         "capacity_claims": capacity_claims[:20],
@@ -149,7 +165,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
     )
     signals["factory_lead_without_public_price"] = bool(
         signals["iran_local_presence"] and signals["price_missing"]
-        and signals["factory_or_direct_claim"]
+        and signals["manufacturer_or_factory_claim"]
     )
     signals["rfq_link_available"] = bool(signals["rfq_or_sales_links"])
     signals["public_contact_available"] = bool(
@@ -158,6 +174,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
     signals["quote_required"] = bool(
         signals["iran_local_presence"] and signals["price_missing"] and (
             signals["manufacturer_or_factory_claim"] or signals["price_on_contact_claim"]
+            or any(role in supplier_roles for role in ("importer", "distributor", "wholesaler"))
         )
     )
     return signals
