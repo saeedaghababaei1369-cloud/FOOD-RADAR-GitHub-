@@ -227,15 +227,16 @@ def iran_locality_evidence(text, url=""):
     return evidence
 
 
-def score_result(title, snippet, url):
+def score_result(title, snippet, url, expected_category=None):
     """Score product identity, trade intent, source quality and evidence separately."""
     title_text = (title or "").lower()
     body_text = f"{snippet or ''} {url or ''}".lower()
     all_text = f"{title_text} {body_text}"
     score = 0
     reasons = []
-    title_products = [w for w in PRODUCT_TERMS if _term_present(title_text, w)]
-    body_products = [w for w in PRODUCT_TERMS if _term_present(body_text, w)]
+    expected_terms = PRODUCT_CATEGORIES.get(expected_category, []) if expected_category else PRODUCT_TERMS
+    title_products = [w for w in expected_terms if _term_present(title_text, w)]
+    body_products = [w for w in expected_terms if _term_present(body_text, w)]
     title_trade = [w for w in TRADE_TERMS if _term_present(title_text, w)]
     body_trade = [w for w in TRADE_TERMS if _term_present(body_text, w)]
     logistics_hits = [w for w in LOGISTICS_TERMS if _term_present(all_text, w)]
@@ -307,10 +308,13 @@ def supplier_profile_evidence(title, snippet, url, product_category=None):
     return min(score, 100), ";".join(reasons) if reasons else "insufficient_supplier_profile_evidence"
 
 
-def classify_result(title, snippet, url, score):
+def classify_result(title, snippet, url, score, expected_category=None):
     """Retain all results; label leads using independent product and trade evidence."""
     text = f"{title or ''} {snippet or ''} {url or ''}".lower()
-    products = [w for w in PRODUCT_TERMS if _term_present(text, w)]
+    expected_terms = PRODUCT_CATEGORIES.get(expected_category, []) if expected_category else PRODUCT_TERMS
+    products = [w for w in expected_terms if _term_present(text, w)]
+    if expected_category and not products:
+        return "low_relevance", f"query_product_mismatch_expected_{expected_category}"
     trade = [w for w in TRADE_TERMS if _term_present(text, w)]
     logistics = [w for w in LOGISTICS_TERMS if _term_present(text, w)]
     # Generic stock/warehouse/dispatch words are not independent proof of a sale.
@@ -484,7 +488,10 @@ def save(query, title, url, snippet, engine):
         # Serialize the check-and-insert so repeated URLs are not counted as new.
         con.execute("BEGIN IMMEDIATE")
         cur = con.cursor()
-        score, reason, domain = score_result(title, snippet, normalized)
+        query_category = detect_product_category(query)
+        score, reason, domain = score_result(
+            title, snippet, normalized, expected_category=query_category
+        )
         row = cur.execute(
             "SELECT id, relevance_score, title, snippet FROM search_results WHERE url=?", (normalized,)
         ).fetchone()
@@ -517,7 +524,8 @@ def save(query, title, url, snippet, engine):
             best_title, best_snippet, normalized, product_category
         )
         quality, category = classify_result(
-            best_title, best_snippet, normalized, effective_score
+            best_title, best_snippet, normalized, effective_score,
+            expected_category=query_category
         )
         cur.execute("""
             UPDATE search_results
