@@ -302,6 +302,18 @@ class DatabaseTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(detect_product_category(text), expected)
 
+    def test_daily_rotation_covers_all_categories_before_second_query_pass(self):
+        from datetime import date
+        from scripts.search_engine_v2 import PRODUCT_CATEGORIES
+        queries = []
+        for category, terms in PRODUCT_CATEGORIES.items():
+            queries.append(terms[0] + " wholesale supplier Iran")
+            queries.append(terms[0] + " bulk price Iran")
+        selected = select_daily_queries(queries, day=date(2026, 12, 25), daily_limit=50)
+        covered = {detect_product_category(query) for query in selected}
+        self.assertEqual(covered, set(PRODUCT_CATEGORIES))
+        self.assertEqual(len(selected), 50)
+
     def test_primary_distribution_catalog_has_30_shelf_stable_categories(self):
         from scripts.search_engine_v2 import PRODUCT_CATEGORIES
         self.assertEqual(len(PRODUCT_CATEGORIES), 30)
