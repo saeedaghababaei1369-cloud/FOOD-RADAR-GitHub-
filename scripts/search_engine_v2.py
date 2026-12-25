@@ -343,6 +343,8 @@ def classify_result(title, snippet, url, score, expected_category=None):
     domain = (urlparse(url).hostname or "").lower()
     if domain == "news.google.com" and products:
         return "review", "news_aggregator_requires_original_source"
+    if domain == "alanchand.com" or domain.endswith(".alanchand.com"):
+        return "review", "price_aggregator_not_supplier"
     if products and logistics and not direct_trade:
         return "review", "product_and_distribution_logistics_clue"
     if products and direct_trade and score >= 12:
