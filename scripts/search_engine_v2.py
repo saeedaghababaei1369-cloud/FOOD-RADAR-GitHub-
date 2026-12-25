@@ -145,7 +145,8 @@ def select_daily_queries(queries, day=None, daily_limit=None):
     return list(dict.fromkeys(selected))[:daily_limit]
 
 NEWS_PUBLISHER_DOMAINS = (
-    "ilna.ir", "irna.ir", "isna.ir", "snn.ir", "farsnews.com",
+    "ilna.ir", "irna.ir", "isna.ir", "snn.ir", "gostaresh.news",
+    "eghtesadeirani.ir", "nabzebourse.com", "farsnews.com",
     "farsnews.ir", "tasnimnews.com", "tasnimnews.ir", "mehrnews.com",
     "yjc.ir", "khabaronline.ir", "tejaratnews.com", "hamshahrionline.ir",
     "iribnews.ir", "iribnews.com", "khabarfoori.com", "dolat.ir",
@@ -220,7 +221,7 @@ def iran_locality_evidence(text, url=""):
         "youtu.be", "rubika.ir", "eitaa.com", "bale.ai", "ble.ir",
         "splus.ir", "gap.im", "igap.net", "soroushplus.com",
         "ilna.ir", "irna.ir", "isna.ir", "tasnimnews.com", "tasnimnews.ir",
-        "mehrnews.com", "tejaratnews.com", "khabaronline.ir", "yjc.ir",
+        "gostaresh.news", "eghtesadeirani.ir", "nabzebourse.com", "mehrnews.com", "tejaratnews.com", "khabaronline.ir", "yjc.ir",
         "hamshahrionline.ir", "ensani.ir", "sid.ir", "noormags.ir"
     )
     is_platform = any(host == item or host.endswith("." + item) for item in platform_hosts)
