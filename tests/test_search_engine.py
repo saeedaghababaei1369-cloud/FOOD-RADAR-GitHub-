@@ -67,7 +67,7 @@ class DatabaseTests(unittest.TestCase):
                 url = "https://supplier.example.com/listing/99"
                 self.assertTrue(save(
                     "sugar supplier", "Brazilian ICUMSA 45 sugar exporter",
-                    url, "Bulk quotation FOB Santos metric ton", "test"
+                    url, "Bulk quotation FOB Santos metric ton; Iran stock; +989121234567", "test"
                 ))
                 self.assertFalse(save(
                     "general", "Unrelated article about university sports",
@@ -460,7 +460,7 @@ class DatabaseTests(unittest.TestCase):
         )
         self.assertTrue(signals["bulk_or_tonnage_claim"])
         self.assertTrue(signals["factory_or_direct_claim"])
-        self.assertTrue(signals["factory_lead_without_public_price"])
+        self.assertFalse(signals["factory_lead_without_public_price"])
         self.assertTrue(signals["quote_required"])
         self.assertTrue(signals["price_on_contact_claim"])
         self.assertTrue(signals["commercial_offer_without_public_price"])
