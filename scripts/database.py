@@ -106,7 +106,8 @@ def initialize(db_path=DB):
     for column, definition in (
         ("query", "TEXT"), ("source", "TEXT"),
         ("results_count", "INTEGER DEFAULT 0"),
-        ("started_at", "TEXT"), ("notes", "TEXT")
+        ("started_at", "TEXT"), ("notes", "TEXT"),
+        ("run_id", "TEXT"), ("run_attempt", "TEXT")
     ):
         ensure_column(con, "search_runs", column, definition)
 
@@ -126,6 +127,7 @@ def initialize(db_path=DB):
     CREATE INDEX IF NOT EXISTS idx_search_found_at ON search_results(found_at);
     CREATE INDEX IF NOT EXISTS idx_search_domain ON search_results(domain);
     CREATE INDEX IF NOT EXISTS idx_search_runs_query ON search_runs(query);
+    CREATE INDEX IF NOT EXISTS idx_search_runs_identity ON search_runs(run_id, run_attempt);
     """)
     con.commit()
     return con
