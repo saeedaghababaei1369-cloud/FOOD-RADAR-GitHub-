@@ -1,5 +1,5 @@
 {
-  "enabled": false,
-  "active_products": [],
-  "note": "Closed by default. Only products explicitly introduced and activated by the user may be searched."
+  "enabled": true,
+  "active_products": ["sugar"],
+  "note": "User explicitly activated sugar as the initial sample product. Search only this product until the user changes the active list."
 }
