@@ -473,6 +473,17 @@ def extract_structured_data(soup):
 
 def ensure_schema(con):
     con.execute("""
+        CREATE TABLE IF NOT EXISTS sources (
+            id INTEGER PRIMARY KEY,
+            url TEXT UNIQUE NOT NULL,
+            source_type TEXT,
+            source_name TEXT,
+            added_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            last_checked TEXT,
+            status TEXT DEFAULT 'pending'
+        )
+    """)
+    con.execute("""
         CREATE TABLE IF NOT EXISTS page_fetches (
             id INTEGER PRIMARY KEY,
             url TEXT UNIQUE NOT NULL,
@@ -535,11 +546,54 @@ def ensure_schema(con):
     con.commit()
 
 
+def source_type_for_url(url):
+    """Classify the public origin, not the seller named inside its content."""
+    host = (urlparse(url).hostname or "").lower()
+    social = (
+        "t.me", "telegram.me", "instagram.com", "whatsapp.com", "wa.me",
+        "youtube.com", "youtu.be", "facebook.com", "tiktok.com", "x.com",
+        "twitter.com", "linkedin.com", "rubika.ir", "eitaa.com", "bale.ai",
+        "ble.ir", "splus.ir", "gap.im", "igap.net"
+    )
+    marketplaces = (
+        "buskool.com", "divar.ir", "sheypoor.com", "torob.com",
+        "basalam.com", "parscenter.com"
+    )
+    news = (
+        "news.google.com", "tejaratnews.com", "tasnimnews.com",
+        "mehrnews.com", "irna.ir", "isna.ir", "khabaronline.ir"
+    )
+    if any(host == d or host.endswith("." + d) for d in social):
+        return "social_platform"
+    if any(host == d or host.endswith("." + d) for d in marketplaces):
+        return "marketplace_or_directory"
+    if any(host == d or host.endswith("." + d) for d in news):
+        return "news_publisher"
+    if host:
+        return "business_website"
+    return "unknown"
+
+
 def store_fetch(con, url, status, result=None):
     parsed = urlparse(url)
     result = result or {}
     final_url = result.get("url") or url
     final_domain = result.get("domain") or parsed.netloc
+    con.execute("""
+        INSERT INTO sources(url,source_type,source_name,last_checked,status)
+        VALUES(?,?,?,?,?)
+        ON CONFLICT(url) DO UPDATE SET
+            source_type=excluded.source_type,
+            source_name=CASE
+                WHEN excluded.source_name IS NOT NULL AND excluded.source_name <> ''
+                THEN excluded.source_name ELSE sources.source_name END,
+            last_checked=CURRENT_TIMESTAMP,
+            status=excluded.status
+    """, (
+        final_url, source_type_for_url(final_url),
+        (urlparse(final_url).hostname or final_domain or "").lower(),
+        None, status
+    ))
     con.execute("""
         INSERT OR REPLACE INTO page_fetches
         (url,domain,title,prices,phones,keywords,excerpt,status,fetched_at,
