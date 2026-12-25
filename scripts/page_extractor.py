@@ -103,8 +103,8 @@ def is_stale_price_reference(text, now=None, max_age_days=90):
     today = now or datetime.now(timezone.utc).date()
     cutoff = today - timedelta(days=max_age_days)
     date_patterns = (
-        (r"(?<!\\d)(13\\d{2}|14\\d{2})[/-](\\d{1,2})[/-](\\d{1,2})(?!\\d)", True),
-        (r"(?<!\\d)(20\\d{2})[-/](\\d{1,2})[-/](\\d{1,2})(?!\\d)", False),
+        (r"(?<!\d)(13\d{2}|14\d{2})[/-](\d{1,2})[/-](\d{1,2})(?!\d)", True),
+        (r"(?<!\d)(20\d{2})[-/](\d{1,2})[-/](\d{1,2})(?!\d)", False),
     )
     for pattern, jalali in date_patterns:
         for match in re.finditer(pattern, value):
