@@ -21,7 +21,10 @@ def main():
     current_run_attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "1")
     run_columns = {row[1] for row in con.execute("PRAGMA table_info(search_runs)")}
     has_run_identity = {"run_id", "run_attempt"}.issubset(run_columns)
-    engines = defaultdict(lambda: {"runs": 0, "received": 0, "new_urls": 0, "errors": 0})
+    engines = defaultdict(lambda: {
+        "runs": 0, "received": 0, "new_urls": 0, "errors": 0,
+        "empty_results": 0
+    })
     if has_run_identity:
         run_rows = con.execute("""
             SELECT source, results_count, notes
@@ -39,10 +42,11 @@ def main():
         item["runs"] += 1
         item["received"] += row["results_count"] or 0
         notes = row["notes"] or ""
-        for key in ("new_unique_urls", "errors"):
+        for key in ("new_unique_urls", "errors", "empty_results"):
             match = re.search(rf"(?:^|; )?{key}=(\d+)", notes)
             if match:
-                item["new_urls" if key == "new_unique_urls" else "errors"] += int(match.group(1))
+                target = "new_urls" if key == "new_unique_urls" else key
+                item[target] += int(match.group(1))
     quality_counts = {
         row["quality_status"] or "unreviewed": row["count"]
         for row in con.execute("""
