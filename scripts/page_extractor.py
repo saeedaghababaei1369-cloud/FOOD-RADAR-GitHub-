@@ -616,7 +616,7 @@ def quarantine_legacy_price_evidence(con):
         if unit == "kg":
             bag = re.search(r"(?:کیسه|گونی)\s*(50|25)\s*کیلویی|\b(50|25)\s*kg\s*(?:bag|bags|sack)\b", raw, re.I)
             explicit_per_kg = re.search(
-                r"(?:هر\s*کیلو(?:گرم)?|کیلویی|/\s*kg\b|\bper\s+kg\b|\bper\s+kilogram\b)",
+                r"(?:هر\s*کیلو(?:گرم)?|قیمت\s*(?:هر\s*)?کیلو(?:گرم)?|/\s*kg\b|\bper\s+kg\b|\bper\s+kilogram\b)",
                 raw, re.I
             )
             if bag:
