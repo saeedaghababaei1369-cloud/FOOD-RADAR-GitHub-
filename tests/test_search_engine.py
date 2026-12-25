@@ -4,7 +4,7 @@ from pathlib import Path
 
 from scripts.database import initialize
 from bs4 import BeautifulSoup
-from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch, extract_commercial_terms, robots_allowed, extract_pdf_text)
+from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch, extract_commercial_terms, robots_allowed, extract_pdf_text, ocr_image_text)
 from scripts.search_engine_v2 import (
     ACTIVE_ENGINES, canonical, save, score_result, classify_result, detect_product_category, bing_html, select_daily_queries, connect
 )
@@ -368,6 +368,21 @@ class DatabaseTests(unittest.TestCase):
                 self.assertEqual(row[1], "news_aggregator_requires_original_source")
             finally:
                 engine.DB = old_db
+
+    def test_ocr_helper_uses_local_tesseract(self):
+        from unittest.mock import patch, Mock
+        import sys
+        from io import BytesIO
+        from PIL import Image
+        image = Image.new("RGB", (20, 20), "white")
+        data = BytesIO()
+        image.save(data, format="PNG")
+        fake = Mock()
+        fake.image_to_string.return_value = "Brazilian sugar USD 520"
+        with patch.dict(sys.modules, {"pytesseract": fake}):
+            text = ocr_image_text(data.getvalue())
+        self.assertIn("USD 520", text)
+        fake.image_to_string.assert_called_once()
 
 if __name__ == "__main__":
     unittest.main()
