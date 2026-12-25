@@ -449,6 +449,24 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0][1], target)
 
+    def test_bing_html_fallback_keeps_short_labels_with_result_context(self):
+        from types import SimpleNamespace
+        html = (
+            '<html><body><div class="b_algo">'
+            '<a href="https://supplier.example.ir/sugar">وب</a>'
+            '<p>عرضه عمده شکر، موجودی انبار و تماس واحد فروش شرکت</p>'
+            '</div></body></html>'
+        )
+        response = SimpleNamespace(
+            text=html, status_code=200,
+            headers={"Content-Type": "text/html"}, content=html.encode()
+        )
+        results = bing_html(response)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0][0], "وب")
+        self.assertEqual(results[0][1], "https://supplier.example.ir/sugar")
+        self.assertIn("موجودی انبار", results[0][2])
+
     def test_daily_query_rotation_is_bounded_and_category_balanced(self):
         from datetime import date
         queries = [
