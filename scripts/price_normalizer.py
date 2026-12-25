@@ -20,12 +20,16 @@ CURRENCY = {
     "ریال": "IRR", "دلار": "USD",
 }
 UNIT_PATTERNS = [
+    (r"(?:\b50\s*kg\s*(?:bag|bags|sack)\b|(?:کیسه|گونی)\s*50\s*کیلویی)", "50kg_bag"),
+    (r"(?:\b25\s*kg\s*(?:bag|bags|sack)\b|(?:کیسه|گونی)\s*25\s*کیلویی)", "25kg_bag"),
     (r"(?:/\s*mt\b|\bper\s+metric\s+ton\b|\bmetric\s+ton(?:ne)?\b|\bpor\s+tonelada\b|هر\s*تن|/\s*ton\b)", "metric_ton"),
-    (r"(?:/\s*kg\b|\bper\s+kg\b|\bper\s+kilogram\b|\bpor\s+kg\b|\bpor\s+quilo\b|هر\s*کیلو(?:گرم)?|کیلو(?:گرم)?|کیلویی|/\s*کیلو(?:گرم)?)", "kg"),
-    (r"(?:\b50\s*kg\s*(?:bag|bags|sack)\b|کیسه\s*50\s*کیلویی)", "50kg_bag"),
-    (r"(?:\b25\s*kg\s*(?:bag|bags|sack)\b|کیسه\s*25\s*کیلویی)", "25kg_bag"),
+    (r"(?:/\s*kg\b|\bper\s+kg\b|\bper\s+kilogram\b|\bpor\s+kg\b|\bpor\s+quilo\b|هر\s*کیلو(?:گرم)?|کیلویی|/\s*کیلو(?:گرم)?)", "kg"),
     (r"(?:\bper\s+liter\b|\bpor\s+litro\b|/\s*l\b|هر\s*لیتر)", "liter"),
 ]
+
+PRODUCT_CONTAINER = r"(?:کیسه|گونی|بسته|کارتن|گالن|سطل|bag|bags|sack|pack|carton|drum)"
+PRODUCT_WEIGHT = r"(\d{1,4})\s*(?:کیلو(?:گرم)?|kg)"
+
 
 
 def _plain_number(raw):
@@ -60,8 +64,9 @@ def _amount(raw):
     return _plain_number(raw)
 
 
-def normalize_price_evidence(raw_text):
-    """Return explicit price observations; preserve source wording and uncertainty."""
+def normalize_price_evidence(raw_text, product_terms=None):
+    """Return explicit price observations; optionally require local product context."""
+
     text = (raw_text or "").translate(DIGIT_MAP)
     results = []
     currency_tokens = sorted(CURRENCY, key=len, reverse=True)
@@ -78,30 +83,60 @@ def normalize_price_evidence(raw_text):
             if amount is None or amount <= 0 or not currency:
                 continue
             start, end = match.span()
-            evidence = text[max(0, start - 45):min(len(text), end + 65)].strip()
+            context_start = max(0, start - 160)
+            context_end = min(len(text), end + 55)
+            context = text[context_start:context_end]
+            evidence = text[max(0, start - 55):min(len(text), end + 55)].strip()
+            if product_terms:
+                folded = context.casefold()
+                matched_product = False
+                for term in product_terms:
+                    term = (term or "").casefold().strip()
+                    if not term:
+                        continue
+                    if re.search(r"[a-z]", term):
+                        matched_product = bool(re.search(
+                            rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])",
+                            folded, re.I
+                        ))
+                    else:
+                        matched_product = term in folded
+                    if matched_product:
+                        break
+                if not matched_product:
+                    continue
+
             unit_candidates = []
             for unit_pattern, unit_name in UNIT_PATTERNS:
                 for unit_match in re.finditer(unit_pattern, evidence, re.I):
-                    absolute_start = max(0, start - 45) + unit_match.start()
-                    absolute_end = max(0, start - 45) + unit_match.end()
-                    distance = 0 if absolute_start <= end and absolute_end >= start else min(
-                        abs(absolute_start - end), abs(start - absolute_end)
-                    )
-                    unit_candidates.append((distance, unit_name))
+                    unit_candidates.append((abs(unit_match.start() - len(evidence) // 2), unit_name))
             unit = min(unit_candidates, default=(None, None), key=lambda item: item[0])[1]
+
             packaging = None
-            pack = re.search(
-                r"\b(\d{1,4})\s*(kg|公斤)\s*(?:bag|bags|sack)?\b|کیسه\s*(\d{1,4})\s*کیلویی",
-                evidence, re.I
+            pack_pattern = (
+                rf"(?:{PRODUCT_CONTAINER}\s*{PRODUCT_WEIGHT}|"
+                rf"{PRODUCT_WEIGHT}\s*{PRODUCT_CONTAINER}|{PRODUCT_WEIGHT})"
             )
+            pack = re.search(pack_pattern, evidence, re.I)
             if pack:
-                packaging = f"{pack.group(1) or pack.group(3)}kg"
+                weight = next((group for group in pack.groups() if group and group.isdigit()), None)
+                if weight:
+                    packaging = f"{weight}kg"
+                    container = pack.group(0).lower()
+                    if unit is None:
+                        if int(weight) == 50 and re.search(r"کیسه|گونی|bag|sack", container, re.I):
+                            unit = "50kg_bag"
+                        elif int(weight) == 25 and re.search(r"کیسه|گونی|bag|sack", container, re.I):
+                            unit = "25kg_bag"
+                        else:
+                            unit = f"{weight}kg_pack"
+
             review_reasons = []
             if currency == "IRR_TOMAN" and unit == "kg" and amount <= 1000:
                 review_reasons.append("implausibly_low_toman_per_kg")
-            if unit is None and packaging is None:
+            if unit is None:
                 review_reasons.append("missing_explicit_unit_or_packaging")
-            confidence = 0.92 if unit or packaging else 0.55
+            confidence = 0.92 if unit else 0.55
             item = {
                 "amount": amount,
                 "currency": currency,
