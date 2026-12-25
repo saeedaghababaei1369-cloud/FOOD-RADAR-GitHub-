@@ -14,6 +14,23 @@ from scripts.search_engine_v2 import (
 )
 
 
+
+    def test_product_activation_defaults_to_closed_and_rejects_unknown_ids(self):
+        import json
+        import tempfile
+        from scripts.product_config import load_active_products
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "active_products.json"
+            path.write_text(json.dumps({"enabled": False, "active_products": ["sugar"]}), encoding="utf-8")
+            self.assertEqual(load_active_products(path), set())
+            path.write_text(json.dumps({"enabled": True, "active_products": []}), encoding="utf-8")
+            self.assertEqual(load_active_products(path), set())
+            path.write_text(json.dumps({"enabled": True, "active_products": ["sugar"]}), encoding="utf-8")
+            self.assertEqual(load_active_products(path), {"sugar"})
+            path.write_text(json.dumps({"enabled": True, "active_products": ["not_a_real_product"]}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_active_products(path)
+
 class DatabaseTests(unittest.TestCase):
     def test_schema_and_save(self):
         with tempfile.TemporaryDirectory() as tmp:
