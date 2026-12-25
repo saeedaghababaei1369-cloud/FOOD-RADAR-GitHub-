@@ -35,32 +35,17 @@ site:instagram.com شکر عمده واردکننده
 فروشنده شکر برزیلی موجود در انبار ایران تناژ
 شرکت پخش مواد غذایی وارداتی موجودی داخل کشور
 # فروشنده و آگهی‌های تخصصی: انواع شکر و شرایط تحویل
-"ICUMSA 45" sugar supplier price FOB CIF
 "VHP sugar" Brazil exporter quotation metric ton
 "Brazilian white sugar" 50kg bags wholesale supplier
 "raw cane sugar" bulk stock seller warehouse
-"refined sugar" manufacturer direct mill price
-"Brazil sugar" exporter contact WhatsApp
 "ICUMSA 150" sugar bulk supplier offer
 "ICUMSA 600-1200" raw sugar seller
 "crystal sugar" wholesale distributor price
 "beet sugar" factory bulk supplier
 "شکر برزیلی ICUMSA 45" فروشنده قیمت هر تن
-"شکر VHP" صادرات برزیل قیمت FOB
 "فروش شکر خام" تناژ موجودی انبار
 "کارخانه قند" فروش مستقیم شکر سفید
 "خریدار و فروشنده شکر" عمده تناژ
-site:alibaba.com "ICUMSA 45" supplier
-site:tradekey.com "raw sugar" exporter
-site:go4worldbusiness.com "sugar" supplier
-site:globalsources.com "refined sugar" wholesale
-site:ec21.com "Brazil sugar" exporter
-site:tradeindia.com "sugar" bulk supplier
-site:europages.com sugar refinery exporter
-site:kompass.com sugar wholesaler exporter
-site:made-in-china.com refined sugar supplier
-site:exporthub.com Brazilian sugar exporter
-site:indiamart.com sugar wholesale supplier
 site:mercadolivre.com.br açúcar atacado fornecedor
 site:olx.com.br açúcar venda atacado
 site:facebook.com "açúcar" "atacado" fornecedor
@@ -70,7 +55,6 @@ site:divar.ir "شکر عمده" فروش
 site:basalam.com "شکر عمده" قیمت
 site:buskool.com "شکر" تناژ
 # عربی، ترکی و روسی برای پوشش منطقه‌ای
-"سكر برازيلي" مورد جملة سعر الطن
 "سكر خام" مورد تصدير البرازيل CIF
 "سكر أبيض" مصنع مورد بالجملة
 "şeker toptan" tedarikçi fiyat
@@ -78,12 +62,6 @@ site:buskool.com "شکر" تناژ
 "сахар оптом" поставщик цена тонна
 "тростниковый сахар" Бразилия экспорт поставщик
 # شرایط تجاری و حمل
-sugar supplier MOQ shipment port quotation
-sugar CIF Bandar Abbas bulk offer
-sugar FOB Santos Brazil exporter stock
-sugar CFR Middle East buyer seller
-sugar tender procurement wholesale Iran
-sugar warehouse stock lot sale metric tonnes
 
 # سرنخ‌های زنجیره توزیع و لجستیک؛ این‌ها فروشنده قطعی نیستند، مسیر کشف‌اند
 # انبار، تخلیه، بارگیری، باسکول و ناوگان
@@ -115,34 +93,28 @@ sugar warehouse stock lot sale metric tonnes
 تأمین کننده برنج پاکستانی هندی ایرانی عمده
 rice wholesale bulk supplier Iran price per metric ton
 basmati rice exporter supplier FOB CIF quotation
-site:alibaba.com basmati rice bulk supplier
-site:tradekey.com rice exporter wholesale
 # گندم و آرد
 فروش گندم خوراکی و دامی تناژ قیمت عمده
 خرید گندم عمده کارخانه آرد تأمین کننده
 wheat bulk supplier exporter price metric ton
 milling wheat exporter FOB CIF offer
 wheat flour wholesale manufacturer bulk price
-site:go4worldbusiness.com wheat supplier exporter
 # روغن خوراکی
 فروش روغن خوراکی عمده بشکه و فله قیمت
 واردکننده روغن آفتابگردان سویا پالم عمده
 vegetable cooking oil bulk supplier exporter price
 sunflower oil soybean oil palm oil wholesale quotation
 edible oil 20L  drums bulk supplier CIF
-site:alibaba.com sunflower oil bulk supplier
 # ذرت و سویا
 فروش ذرت دامی تناژ قیمت عمده واردکننده
 کنجاله سویا و دانه سویا فروش عمده تناژ
 yellow corn maize bulk exporter supplier price
 soybean meal bulk supplier metric ton quotation
-site:tradekey.com maize corn exporter supplier
 # حبوبات
 فروش عدس نخود لوبیا عمده تناژ قیمت
 واردکننده حبوبات عمده تأمین مستقیم
 lentils chickpeas kidney beans wholesale bulk supplier
 pulses exporter supplier price metric ton FOB CIF
-site:go4worldbusiness.com lentils chickpeas supplier
 # لبنیات و پروتئین
 فروش شیر خشک صنعتی عمده قیمت تناژ
 پودر شیر کم چرب واردکننده عمده تأمین کننده
@@ -200,7 +172,6 @@ site:aparat.com پخش مواد غذایی عمده قیمت روز
 site:tiktok.com شکر عمده فروش تناژ ایران
 # سایر شبکه‌های عمومی و تبلیغات کسب‌وکار
 site:x.com شکر عمده قیمت روز فروش تناژ
-site:linkedin.com/company sugar exporter supplier Iran
 site:linkedin.com/posts شکر واردات عمده قیمت فروش
 site:telegram.me شکر عمده قیمت توافقی تناژ
 "قیمت روز" "تناژ بالا" شکر فروشنده ایران
