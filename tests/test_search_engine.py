@@ -8,7 +8,7 @@ import scripts.page_extractor as page_extractor
 
 from scripts.database import initialize
 from bs4 import BeautifulSoup
-from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch, extract_commercial_terms, robots_allowed, extract_pdf_text, ocr_image_text, extract_commercial_signals, _image_candidates)
+from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch, source_type_for_url, extract_commercial_terms, robots_allowed, extract_pdf_text, ocr_image_text, extract_commercial_signals, _image_candidates)
 from scripts.search_engine_v2 import (
     ACTIVE_ENGINES, canonical, save, score_result, classify_result, detect_product_category, bing_html, select_daily_queries, connect
 )
@@ -37,6 +37,34 @@ class ProductActivationTests(unittest.TestCase):
                 self.assertIsNone(engine.run(["فروش عمده شکر"]))
 
 class DatabaseTests(unittest.TestCase):
+    def test_page_fetch_registers_source_and_classifies_origin_not_seller(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "radar.db"
+            con = sqlite3.connect(db_path)
+            ensure_schema(con)
+            url = "https://t.me/s/public_sugar_channel"
+            store_fetch(con, url, "http_200", {
+                "url": url,
+                "domain": "t.me",
+                "title": "فروش شکر عمده",
+                "seller": "شرکت پخش نمونه"
+            })
+            row = con.execute(
+                "SELECT source_type,source_name,status FROM sources WHERE url=?",
+                (url,)
+            ).fetchone()
+            self.assertEqual(row, ("social_platform", "t.me", "http_200"))
+            con.close()
+        self.assertEqual(
+            source_type_for_url("https://buskool.com/sugar"),
+            "marketplace_or_directory"
+        )
+        self.assertEqual(
+            source_type_for_url("https://factory.example.ir/contact"),
+            "business_website"
+        )
+
     def test_schema_and_save(self):
         with tempfile.TemporaryDirectory() as tmp:
             db_path = Path(tmp) / "nested" / "radar.db"
