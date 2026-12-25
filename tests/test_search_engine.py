@@ -2,6 +2,9 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest.mock import Mock, patch
+
+import scripts.page_extractor as page_extractor
 
 from scripts.database import initialize
 from bs4 import BeautifulSoup
@@ -437,6 +440,45 @@ class DatabaseTests(unittest.TestCase):
             signals["price_review_reasons"]
         )
         self.assertFalse(signals["price_missing"])
+
+    def test_extract_page_closes_response_after_success_and_early_return(self):
+        class FakeResponse:
+            status_code = 200
+            headers = {"Content-Type": "text/html; charset=utf-8"}
+            url = "https://example.com/item"
+            text = "<html><head><title>Test</title></head><body>شکر عمده</body></html>"
+            apparent_encoding = "utf-8"
+            encoding = None
+
+            def __init__(self):
+                self.close = Mock()
+
+            def raise_for_status(self):
+                return None
+
+        response = FakeResponse()
+        with patch.object(page_extractor, "public_http_url", return_value=True), \
+             patch.object(page_extractor, "robots_allowed", return_value=True), \
+             patch.object(page_extractor, "safe_get", return_value=response):
+            result, reason = page_extractor.extract_page(
+                "https://example.com/item", Mock()
+            )
+        self.assertIsNone(reason)
+        self.assertIsNotNone(result)
+        response.close.assert_called_once()
+
+        redirected = FakeResponse()
+        redirected.url = "https://redirect.example.com/item"
+        with patch.object(page_extractor, "public_http_url", return_value=True), \
+             patch.object(page_extractor, "robots_allowed", side_effect=[True, False]), \
+             patch.object(page_extractor, "safe_get", return_value=redirected):
+            result, reason = page_extractor.extract_page(
+                "https://example.com/item", Mock()
+            )
+        self.assertIsNone(result)
+        self.assertEqual(reason, "redirect_target_robots_disallowed")
+        redirected.close.assert_called_once()
+
 
     def test_image_candidates_prioritize_sugar_sack_and_skip_tracking(self):
         soup = BeautifulSoup("""
