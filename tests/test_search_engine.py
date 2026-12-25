@@ -297,6 +297,8 @@ class DatabaseTests(unittest.TestCase):
             "فروش نشاسته ذرت خوراکی": "starch",
             "فروش ویفر شکلاتی عمده": "wafers",
             "قهوه فوری عمده": "coffee",
+            "فروش تخم مرغ کارتنی عمده": "eggs",
+            "fresh vegetables wholesale supplier Iran": "fresh_vegetables",
         }
         for text, expected in cases.items():
             with self.subTest(text=text):
