@@ -634,6 +634,11 @@ def bing_html(response):
 
     if not output:
         page_title = soup.title.get_text(" ", strip=True) if soup.title else ""
+        body_text = soup.get_text(" ", strip=True)
+        anchor_samples = [
+            (a.get("href", "") or "")[:180]
+            for a in soup.find_all("a", href=True)[:8]
+        ]
         print(
             "BING_HTML_DIAGNOSTIC:",
             f"http={response.status_code}",
@@ -641,7 +646,8 @@ def bing_html(response):
             f"title={page_title[:120]!r}",
             f"b_algo={len(soup.select('li.b_algo'))}",
             f"h2={len(soup.find_all('h2'))}",
-            f"external_anchors={sum(1 for a in soup.find_all('a', href=True) if (urlparse(a.get('href','')).hostname or '').lower() not in ('www.bing.com','bing.com'))}",
+            f"anchor_samples={anchor_samples!r}",
+            f"body_excerpt={body_text[:350]!r}",
             f"html_bytes={len(response.content)}"
         )
     return output
@@ -699,6 +705,18 @@ def duckduckgo(query):
             anchor.get("href", ""),
             snippet.get_text(" ", strip=True) if snippet else ""
         ))
+    if not output:
+        title = soup.title.get_text(" ", strip=True) if soup.title else ""
+        print(
+            "DUCKDUCKGO_DIAGNOSTIC:",
+            f"http={response.status_code}",
+            f"content_type={response.headers.get('Content-Type','')}",
+            f"title={title[:100]!r}",
+            f"result_links={len(soup.select('a.result__a'))}",
+            f"external_links={sum(1 for a in soup.find_all('a', href=True) if (urlparse(a.get('href','')).hostname or '').lower() not in ('duckduckgo.com','html.duckduckgo.com'))}",
+            f"body_excerpt={soup.get_text(' ', strip=True)[:300]!r}",
+            f"html_bytes={len(response.content)}"
+        )
     return output
 
 
@@ -747,6 +765,18 @@ def _external_anchor_results(response, blocked_domains, selectors=()):
         output.append((title, href, snippet[:500]))
         if len(output) >= 30:
             break
+    if not output:
+        title_text = soup.title.get_text(" ", strip=True) if soup.title else ""
+        print(
+            "SEARCH_PROVIDER_PARSE_DIAGNOSTIC:",
+            f"http={response.status_code}",
+            f"content_type={response.headers.get('Content-Type','')}",
+            f"title={title_text[:100]!r}",
+            f"selected_anchors={len(anchors)}",
+            f"all_anchors={len(soup.find_all('a', href=True))}",
+            f"body_excerpt={soup.get_text(' ', strip=True)[:300]!r}",
+            f"html_bytes={len(response.content)}"
+        )
     return output
 
 
@@ -807,7 +837,7 @@ ACTIVE_ENGINES = {
 }
 
 
-def record_run(query, engine, received, new, error, elapsed):
+def record_run(query, engine, received, new, error, elapsed, empty_results=False):
     con = connect()
     try:
         con.execute("""
@@ -816,8 +846,8 @@ def record_run(query, engine, received, new, error, elapsed):
         """, (
             query, engine, received,
             f"received={received}; new_unique_urls={new}; "
-            f"errors={1 if error else 0}; seconds={elapsed:.1f}; "
-            f"error_detail={error[:300] if error else ''}",
+            f"errors={1 if error else 0}; empty_results={1 if empty_results else 0}; "
+            f"seconds={elapsed:.1f}; error_detail={error[:300] if error else ''}",
             os.environ.get("GITHUB_RUN_ID", "local"),
             os.environ.get("GITHUB_RUN_ATTEMPT", "1")
         ))
@@ -845,12 +875,14 @@ def run(queries):
             started = time.time()
             received = new = 0
             error = ""
+            empty_results = False
             if name in disabled:
                 error = f"skipped_after_provider_block: {disabled[name]}"
             else:
                 try:
                     results = function(query)
                     received = len(results)
+                    empty_results = not bool(results)
                     for title, url, snippet in results:
                         if save(query, title, url, snippet, name):
                             new += 1
@@ -860,10 +892,11 @@ def run(queries):
                     if status_code in (403, 429):
                         disabled[name] = f"HTTP {status_code}"
             elapsed = time.time() - started
-            record_run(query, name, received, new, error, elapsed)
+            record_run(query, name, received, new, error, elapsed, empty_results)
             print(
                 f"{name}: received={received}, new={new}, "
-                f"errors={1 if error else 0}, seconds={elapsed:.1f}"
+                f"errors={1 if error else 0}, empty_results={1 if empty_results else 0}, "
+                f"seconds={elapsed:.1f}"
             )
             if error:
                 print("  ERROR:", error[:250])
