@@ -100,8 +100,10 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
     phones_from_links = sorted(set(phone_candidates))[:30]
     local_evidence = []
     host = (urlparse(page_url).hostname or "").lower() if page_url else ""
-    if host.endswith(".ir"):
-        local_evidence.append("iranian_country_domain")
+    source_kind = source_type_for_url(page_url) if page_url else "unknown"
+    publisher_source = source_kind in ("news_publisher", "research_publisher")
+    if host.endswith(".ir") and source_kind == "business_website":
+        local_evidence.append("iranian_business_domain")
     iran_phone_pattern = (
         r"(?<!\d)(?:(?:\+98|0098)[\s().-]*9\d{9}|09\d{9}|"
         r"(?:\+98|0098)[\s().-]*\d{2,3}[\s().-]*\d{7,8})(?!\d)"
@@ -110,10 +112,17 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         re.search(iran_phone_pattern, phone) for phone in phones_from_links
     ):
         local_evidence.append("iranian_phone_number")
-    if re.search(r"(?:آدرس|نشانی|دفتر مرکزی|کارخانه در|واقع در).{0,60}(?:ایران|تهران|اصفهان|تبریز|مشهد|شیراز|کرج|اهواز|اراک|قم|یزد|قزوین|بندرعباس|رشت)", clean):
+    if re.search(r"(?:آدرس|نشانی|دفتر مرکزی|کارخانه در|مستقر در|واقع در).{0,60}(?:ایران|تهران|اصفهان|تبریز|مشهد|شیراز|کرج|اهواز|اراک|قم|یزد|قزوین|بندرعباس|رشت)", clean):
         local_evidence.append("iranian_address_or_location_text")
-    if re.search(r"(?:located|based|head office|factory)\s+(?:in|at)\s+iran", clean):
-        local_evidence.append("iran_location_text")
+    if re.search(
+        r"(?:located|based|head office|factory)\s+(?:in|at)\s+"
+        r"(?:iran|tehran|isfahan|tabriz|mashhad|shiraz|karaj|ahvaz|arak|qom|yazd|qazvin|bandar\s+abbas|rasht)",
+        clean
+    ):
+        local_evidence.append("iran_business_location_text")
+    # Publisher locations describe the publisher/article, not the underlying seller.
+    if publisher_source:
+        local_evidence = []
     iran_local_presence = bool(local_evidence)
     role_terms = {
         "manufacturer": ("تولیدکننده", "تولید کننده", "کارخانه", "تولید مستقیم", "manufacturer", "producer", "factory", "mill", "refinery"),
@@ -123,8 +132,6 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         "retailer": ("خرده فروش", "خرده‌فروش", "فروشگاه", "retailer", "retail shop"),
         "exporter": ("صادرکننده", "صادر کننده", "exporter", "export company"),
     }
-    source_kind = source_type_for_url(page_url) if page_url else "unknown"
-    publisher_source = source_kind in ("news_publisher", "research_publisher")
     supplier_roles = [
         role for role, terms in role_terms.items()
         if any(term in clean for term in terms)
