@@ -769,6 +769,8 @@ def migrate_non_supplier_page_records(con):
                 "source_is_not_supplier": True,
                 "supplier_roles": [],
                 "supplier_role_evidence": {},
+                "seller_identity_verified": False,
+                "seller_identity_status": "not_established_from_checked_pages",
                 "manufacturer_or_factory_claim": False,
                 "iran_local_presence": False,
                 "iran_local_presence_evidence": [],
@@ -798,6 +800,10 @@ def migrate_non_supplier_page_records(con):
             signals["source_is_not_supplier"] = False
             if is_platform_brand_seller(url, seller):
                 seller = ""
+            signals["seller_identity_verified"] = bool(seller)
+            signals["seller_identity_status"] = (
+                "identified" if seller else "not_established_from_checked_pages"
+            )
             changed = True
         if changed:
             con.execute("""
