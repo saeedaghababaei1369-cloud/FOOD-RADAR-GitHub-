@@ -1332,6 +1332,35 @@ class FactoryRFQSignalTests(unittest.TestCase):
         self.assertTrue(signals["commercial_offer_without_public_price"])
         self.assertTrue(signals["quote_required"])
 
+    def test_supplier_lead_priority_preserves_factory_and_bulk_quote_candidates(self):
+        from scripts.page_extractor import extract_commercial_signals
+        signals = extract_commercial_signals(
+            "کارخانه تولید شکر سفید، شرکت پخش عمده، ظرفیت تولید سالانه ۵۰۰۰۰ تن، "
+            "فروش تناژی، قیمت با استعلام و تماس فروش +989121234567",
+            normalized_prices=[],
+            page_url="https://sugar-factory.example/"
+        )
+        self.assertEqual(signals["supplier_channel_candidate"], "factory_or_manufacturer")
+        self.assertEqual(signals["supplier_lead_priority"], "high_follow_up")
+        self.assertGreaterEqual(signals["supplier_lead_priority_score"], 65)
+        self.assertIn("capacity_claim_found", signals["supplier_lead_priority_reasons"])
+        self.assertEqual(signals["procurement_next_step"], "request_current_quote")
+
+    def test_unverified_supplier_leads_are_retained_not_discarded(self):
+        from scripts.page_extractor import extract_commercial_signals
+        signals = extract_commercial_signals(
+            "شرکت تولیدکننده شکر، قیمت با استعلام",
+            normalized_prices=[],
+            page_url="https://unknown-factory.example/"
+        )
+        self.assertEqual(signals["supplier_channel_candidate"], "factory_or_manufacturer")
+        self.assertEqual(signals["supplier_lead_priority"], "retain_for_review")
+        self.assertTrue(signals["factory_lead_location_needs_verification"])
+        self.assertEqual(
+            signals["procurement_next_step"],
+            "verify_supplier_and_request_quote"
+        )
+
     def test_daily_query_budget_is_shared_across_repeated_runs(self):
         from scripts.search_engine_v2 import apply_daily_query_budget
         queries = ["broad sugar", "sugar supplier", "sugar channel"]
