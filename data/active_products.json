@@ -3,5 +3,5 @@
   "active_products": [
     "sugar"
   ],
-  "note": "User explicitly activated sugar only. Search only sugar until user changes the active list. Six nonblocked public search providers are enabled for live verification; no other product is activated."
+  "note": "User explicitly activated sugar only. Search only sugar until user changes the active list. Six public search providers remain configured; daily queries balance broad market, supply-chain, and sales-channel discovery. Empty parses and request errors are tracked separately."
 }
