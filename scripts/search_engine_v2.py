@@ -117,7 +117,8 @@ NEGATIVE = [
 ]
 TARGET_DOMAINS = [
     "buskool.com", "divar.ir", "sheypoor.com",
-    "telegram.me", "t.me", "instagram.com", "rubika.ir"
+    "telegram.me", "t.me", "instagram.com", "rubika.ir",
+    "eitaa.com", "bale.ai", "ble.ir", "splus.ir", "gap.im", "igap.net"
 ]
 
 
