@@ -147,6 +147,24 @@ class DatabaseTests(unittest.TestCase):
         )
         self.assertIn(status, {"low_relevance", "irrelevant"})
 
+    def test_domestic_query_scope_excludes_overseas_export_searches(self):
+        from scripts.search_engine_v2 import is_domestic_scope_query
+        self.assertTrue(is_domestic_scope_query("فروش شکر برزیلی موجودی انبار ایران قیمت عمده"))
+        self.assertTrue(is_domestic_scope_query("کارخانه قند ایران قیمت درب کارخانه"))
+        self.assertTrue(is_domestic_scope_query("Iran food warehouse wholesale price"))
+        self.assertFalse(is_domestic_scope_query("Brazil sugar exporter FOB Santos CIF"))
+        self.assertFalse(is_domestic_scope_query("bulk sugar exporter metric ton quotation"))
+
+    def test_daily_rotation_never_selects_out_of_scope_queries(self):
+        selected = select_daily_queries([
+            "فروش شکر عمده ایران قیمت تناژ",
+            "Brazil sugar exporter FOB Santos",
+            "Iran rice wholesale warehouse price",
+            "global wheat exporter CIF quotation"
+        ], day=date(2026, 12, 25), daily_limit=50)
+        self.assertEqual(len(selected), 2)
+        self.assertTrue(all("exporter" not in q.lower() and "santos" not in q.lower() for q in selected))
+
     def test_only_verified_working_providers_are_active(self):
         self.assertEqual(set(ACTIVE_ENGINES), {"bing", "google_news", "duckduckgo"})
 
