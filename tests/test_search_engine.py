@@ -136,7 +136,7 @@ class DatabaseTests(unittest.TestCase):
                     "confidence": 0.92
                 }]
             }
-            page_extractor.store_fetch(con, result["url"], result, "http_200")
+            page_extractor.store_fetch(con, result["url"], "http_200", result)
             self.assertEqual(con.execute("SELECT COUNT(*) FROM price_history").fetchone()[0], 1)
             row = con.execute(
                 "SELECT seller,currency,unit,quality_status FROM price_history"
