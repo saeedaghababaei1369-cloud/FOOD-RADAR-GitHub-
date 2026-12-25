@@ -252,3 +252,18 @@ site:gap.im شکر عمده فروش قیمت روز تناژ
 site:gap.im عمده فروشی مواد غذایی واردات قیمت
 site:igap.net شکر عمده واردکننده قیمت تناژ
 site:igap.net مواد غذایی عمده فروش مستقیم کارخانه
+
+# کارخانه و تولیدکننده مستقیم؛ جست‌وجوی قیمت استعلامی و ظرفیت تولید
+"Brazil sugar mill" manufacturer export sales RFQ ICUMSA 45
+"Brazilian sugar refinery" "request a quote" bulk export
+"white sugar manufacturer" "price on request" metric tons
+"raw sugar producer" annual capacity export sales contact
+site:linkedin.com/company sugar mill refinery manufacturer export sales
+"شکر کارخانه تولیدکننده" ظرفیت تولید صادرات استعلام قیمت
+"کارخانه قند" فروش عمده تناژ واحد بازرگانی صادرات
+"تولیدکننده روغن خوراکی" ظرفیت تولید فروش عمده استعلام قیمت
+"کارخانه برنج" صادرات عمده درخواست قیمت تناژ
+"manufacturer" "bulk food ingredients" "request a quote" factory
+"fábrica de açúcar" exportação cotação tonelada
+"şeker fabrikası" ihracat fiyat teklifi üretici
+"сахарный завод" производитель экспорт запрос цены
