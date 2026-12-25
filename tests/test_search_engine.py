@@ -117,6 +117,20 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(status, "review")
         self.assertEqual(reason, "supplier_candidate_location_requires_verification")
 
+    def test_iran_locality_evidence_upgrades_local_supplier_candidate(self):
+        from scripts.search_engine_v2 import iran_locality_evidence
+        evidence = iran_locality_evidence(
+            "فروش شکر وارداتی عمده تماس 02188776655",
+            "https://supplier.example.ir/sugar"
+        )
+        self.assertIn("iranian_domain", evidence)
+        status, reason = classify_result(
+            "فروش شکر وارداتی عمده", "پخش مستقیم موجودی انبار",
+            "https://supplier.example.ir/sugar", 18
+        )
+        self.assertEqual(status, "high_potential")
+        self.assertIn("iran_locality_evidence", reason)
+
     def test_multilingual_icumsa_and_trade_scoring(self):
         score, reason, domain = score_result(
             "Brazilian ICUMSA 45 VHP sugar exporter",
@@ -594,6 +608,20 @@ class FactoryRFQSignalTests(unittest.TestCase):
         self.assertTrue(signals["price_missing"])
         self.assertTrue(signals["iran_local_presence"])
         self.assertTrue(signals["factory_lead_without_public_price"])
+        self.assertTrue(signals["quote_required"])
+
+    def test_importer_and_distributor_are_primary_supply_chain_candidates(self):
+        from scripts.page_extractor import extract_commercial_signals
+        signals = extract_commercial_signals(
+            "شرکت پخش و واردکننده برنج پاکستانی؛ فروش عمده و قیمت با استعلام. "
+            "نشانی دفتر مرکزی تهران، تماس +989121234567",
+            normalized_prices=[]
+        )
+        self.assertIn("importer", signals["supplier_roles"])
+        self.assertIn("distributor", signals["supplier_roles"])
+        self.assertTrue(signals["iran_local_presence"])
+        self.assertTrue(signals["primary_supply_chain_candidate"])
+        self.assertTrue(signals["commercial_offer_without_public_price"])
         self.assertTrue(signals["quote_required"])
 
     def test_sugar_category_supports_turkish_and_russian_terms(self):
