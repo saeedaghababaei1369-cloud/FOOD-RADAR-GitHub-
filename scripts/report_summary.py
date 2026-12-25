@@ -76,6 +76,27 @@ def main():
                 LIMIT 30
             """)
         ]
+    factory_quote_candidates = []
+    for item in extracted_suppliers:
+        try:
+            signals = json.loads(item.get("commercial_signals") or "{}")
+        except (TypeError, json.JSONDecodeError):
+            signals = {}
+        if signals.get("factory_lead_without_public_price") or signals.get("quote_required"):
+            factory_quote_candidates.append({
+                "url": item.get("url"),
+                "domain": item.get("domain"),
+                "title": item.get("title"),
+                "seller": item.get("seller"),
+                "products": item.get("products"),
+                "contact_emails": signals.get("contact_emails", []),
+                "contact_phones": signals.get("contact_phones", []),
+                "rfq_or_sales_links": signals.get("rfq_or_sales_links", []),
+                "capacity_claims": signals.get("capacity_claims", []),
+                "price_missing": signals.get("price_missing", True),
+                "quote_required": signals.get("quote_required", False),
+                "fetched_at": item.get("fetched_at"),
+            })
     product_category_counts = {
         row["product_category"] or "unclassified": row["count"]
         for row in con.execute("""
@@ -142,9 +163,11 @@ def main():
         "latest_price_observations": latest_price_observations,
         "latest_price_evidence": latest_price_evidence,
         "actionable_candidates": len(top),
+        "factory_quote_candidates_in_recent_extractions": len(factory_quote_candidates),
         "page_extraction_status": page_stats,
         "top_relevance_results": top,
         "extracted_supplier_pages": extracted_suppliers,
+        "factory_quote_candidates_from_recent_extractions": factory_quote_candidates,
     }
     OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({
