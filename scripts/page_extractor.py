@@ -93,8 +93,23 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
                     rfq_links.append(action)
     emails = sorted(set(email_candidates))[:30]
     phones_from_links = sorted(set(phone_candidates))[:30]
+    local_evidence = []
+    host = (urlparse(page_url).hostname or "").lower() if page_url else ""
+    if host.endswith(".ir"):
+        local_evidence.append("iranian_country_domain")
+    if re.search(r"(?:\\+?98|0098)[\\s()\\-]*9?\\d", clean) or any(
+        re.search(r"(?:\\+?98|0098)", phone) for phone in phones_from_links
+    ):
+        local_evidence.append("iranian_phone_number")
+    if re.search(r"(?:آدرس|نشانی|دفتر مرکزی|کارخانه در|واقع در).{0,45}(?:ایران|تهران|اصفهان|تبریز|مشهد|شیراز|کرج|اهواز|اراک)", clean):
+        local_evidence.append("iranian_address_or_location_text")
+    if re.search(r"(?:located|based|head office|factory)\\s+(?:in|at)\\s+iran", clean):
+        local_evidence.append("iran_location_text")
+    iran_local_presence = bool(local_evidence)
     signals = {
         "manufacturer_or_factory_claim": manufacturer_claim,
+        "iran_local_presence": iran_local_presence,
+        "iran_local_presence_evidence": local_evidence,
         "capacity_claims": capacity_claims[:20],
         "contact_emails": emails,
         "contact_phones": phones_from_links,
@@ -133,14 +148,15 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         )
     )
     signals["factory_lead_without_public_price"] = bool(
-        signals["price_missing"] and signals["factory_or_direct_claim"]
+        signals["iran_local_presence"] and signals["price_missing"]
+        and signals["factory_or_direct_claim"]
     )
     signals["rfq_link_available"] = bool(signals["rfq_or_sales_links"])
     signals["public_contact_available"] = bool(
         signals["contact_emails"] or signals["contact_phones"]
     )
     signals["quote_required"] = bool(
-        signals["price_missing"] and (
+        signals["iran_local_presence"] and signals["price_missing"] and (
             signals["manufacturer_or_factory_claim"] or signals["price_on_contact_claim"]
         )
     )
