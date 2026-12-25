@@ -711,6 +711,24 @@ def quarantine_legacy_price_evidence(con):
         currency = row[4] or ""
         if currency != "IRR_TOMAN":
             reasons.append("legacy_non_toman_price_not_domestic_comparable")
+        if is_global_price_reference(raw):
+            reasons.append("legacy_global_or_historical_market_reference")
+        source_kind = source_type_for_url(row[1])
+        if source_kind in ("news_publisher", "research_publisher", "price_aggregator"):
+            reasons.append("legacy_source_is_not_supplier")
+        page_signal_row = con.execute(
+            "SELECT commercial_signals FROM page_fetches WHERE url=?",
+            (row[1],)
+        ).fetchone()
+        if page_signal_row:
+            try:
+                page_signals = json.loads(page_signal_row[0] or "{}")
+            except (TypeError, json.JSONDecodeError):
+                page_signals = {}
+            if not page_signals.get("iran_local_presence"):
+                reasons.append("legacy_seller_locality_unverified")
+            if page_signals.get("source_is_not_supplier") or page_signals.get("publisher_is_not_supplier"):
+                reasons.append("legacy_source_is_not_supplier")
         unit = row[5] or ""
         if not unit:
             reasons.append("legacy_missing_explicit_unit")
