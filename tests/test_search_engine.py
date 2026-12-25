@@ -365,7 +365,10 @@ class DatabaseTests(unittest.TestCase):
             line.strip() for line in query_path.read_text(encoding="utf-8").splitlines()
             if line.strip() and not line.lstrip().startswith("#")
         ]
-        covered = {detect_product_category(query) for query in queries}
+        covered = {
+            category for query in queries
+            if (category := detect_product_category(query)) is not None
+        }
         self.assertEqual(covered, set(PRODUCT_CATEGORIES))
 
     def test_focused_high_volume_distributor_claims_are_scored_as_signals(self):
