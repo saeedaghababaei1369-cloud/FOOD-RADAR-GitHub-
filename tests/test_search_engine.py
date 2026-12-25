@@ -8,7 +8,7 @@ import scripts.page_extractor as page_extractor
 
 from scripts.database import initialize
 from bs4 import BeautifulSoup
-from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch, source_type_for_url, extract_commercial_terms, robots_allowed, extract_pdf_text, ocr_image_text, extract_commercial_signals, _image_candidates)
+from scripts.page_extractor import (public_http_url, extract_structured_data, ensure_schema, store_fetch, source_type_for_url, extract_commercial_terms, robots_allowed, extract_pdf_text, ocr_image_text, extract_commercial_signals, _image_candidates, apply_price_evidence_quality_rules)
 from scripts.search_engine_v2 import (
     ACTIVE_ENGINES, canonical, save, score_result, classify_result, detect_product_category, bing_html, select_daily_queries, connect
 )
@@ -1063,6 +1063,55 @@ class FactoryRFQSignalTests(unittest.TestCase):
         self.assertTrue(any("site:" not in q.lower() and "کارخانه" not in q for q in selected))
         self.assertTrue(any("کارخانه" in q or "تناژ" in q for q in selected))
         self.assertTrue(any("site:" in q.lower() for q in selected))
+
+    def test_news_directory_and_price_aggregator_sources_are_distinguished(self):
+        self.assertEqual(source_type_for_url("https://snn.ir/fa/news/1"), "news_publisher")
+        self.assertEqual(source_type_for_url("https://jooyeshgar.com/product/1"), "marketplace_or_directory")
+        self.assertEqual(source_type_for_url("https://alanchand.com/agriculture/sugar"), "price_aggregator")
+
+    def test_explicit_company_name_can_be_extracted_from_business_title(self):
+        self.assertEqual(
+            page_extractor.seller_name_from_title(
+                "وارد کننده پخش و فروش قند و شکر برزیلی | شرکت ستاره بهار"
+            ),
+            "شرکت ستاره بهار"
+        )
+        self.assertEqual(
+            page_extractor.seller_name_from_title("قیمت شکر عمده امروز | قیمت قند و شکر ایران"),
+            ""
+        )
+
+    def test_supplier_roles_are_scoped_to_active_product_context(self):
+        text = (
+            "شرکت گوهرنوش واردکننده شکر برزیلی در ایران. "
+            + ("متن عمومی. " * 35)
+            + "این شرکت کارخانه تولید آبمیوه و نوشیدنی دارد."
+        )
+        signals = extract_commercial_signals(
+            text, normalized_prices=[], page_url="https://goharnoosh.com",
+            product_terms=["شکر", "sugar"]
+        )
+        self.assertIn("importer", signals["supplier_roles"])
+        self.assertNotIn("manufacturer", signals["supplier_roles"])
+
+    def test_non_toman_and_global_reference_prices_are_quarantined(self):
+        prices = [
+            {
+                "amount": 550.0, "currency": "USD", "unit": "metric_ton",
+                "raw_evidence": "شکر خام در بازار جهانی به طور کلی 500 تا 550 دلار به ازای هر تن"
+            },
+            {
+                "amount": 180000.0, "currency": "IRR_TOMAN", "unit": "kg",
+                "raw_evidence": "شکر هر کیلو ۱۸۰,۰۰۰ تومان"
+            }
+        ]
+        apply_price_evidence_quality_rules(
+            prices, {"iran_local_presence": True, "source_is_not_supplier": False}
+        )
+        self.assertTrue(prices[0]["review_required"])
+        self.assertIn("non_toman_price_not_domestic_comparable", prices[0]["review_reasons"])
+        self.assertIn("global_or_historical_market_reference", prices[0]["review_reasons"])
+        self.assertFalse(prices[1]["review_required"])
 
     def test_news_and_research_publishers_are_not_supplier_entities(self):
         signals = extract_commercial_signals(
