@@ -165,11 +165,43 @@ def main():
     latest = con.execute(
         "SELECT MAX(started_at) FROM search_runs"
     ).fetchone()[0]
+    run_started_at = None
+    run_fresh_metrics = {
+        "search_results_found": 0,
+        "pages_fetched": 0,
+        "pages_with_seller": 0,
+        "price_evidence_observations": 0,
+    }
+    if has_run_identity:
+        run_started_at = con.execute("""
+            SELECT MIN(started_at) FROM search_runs
+            WHERE run_id=? AND run_attempt=?
+        """, (current_run_id, current_run_attempt)).fetchone()[0]
+    if run_started_at:
+        run_fresh_metrics["search_results_found"] = con.execute("""
+            SELECT COUNT(*) FROM search_results WHERE found_at >= ?
+        """, (run_started_at,)).fetchone()[0]
+        if con.execute("""
+            SELECT 1 FROM sqlite_master WHERE type='table' AND name='page_fetches'
+        """).fetchone():
+            run_fresh_metrics["pages_fetched"] = con.execute("""
+                SELECT COUNT(*) FROM page_fetches WHERE fetched_at >= ?
+            """, (run_started_at,)).fetchone()[0]
+            run_fresh_metrics["pages_with_seller"] = con.execute("""
+                SELECT COUNT(*) FROM page_fetches
+                WHERE fetched_at >= ? AND COALESCE(seller,'') <> ''
+            """, (run_started_at,)).fetchone()[0]
+        if price_evidence_total:
+            run_fresh_metrics["price_evidence_observations"] = con.execute("""
+                SELECT COUNT(*) FROM price_evidence WHERE observed_at >= ?
+            """, (run_started_at,)).fetchone()[0]
     report = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "workflow_run_id": current_run_id,
         "workflow_run_attempt": current_run_attempt,
         "engine_metrics_scope": "this_workflow_run" if has_run_identity else "latest_18_search_runs_fallback",
+        "workflow_run_started_at": run_started_at,
+        "run_fresh_metrics": run_fresh_metrics,
         "database": str(DB.name),
         "search_results_total": total,
         "search_runs_total": run_total,
