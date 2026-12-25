@@ -1,5 +1,6 @@
 import ipaddress
 import json
+import os
 from io import BytesIO
 import re
 import socket
@@ -511,11 +512,13 @@ def ensure_schema(con):
             normalized_prices TEXT,
             commercial_terms TEXT,
             visual_evidence TEXT,
-            commercial_signals TEXT
+            commercial_signals TEXT,
+            run_id TEXT,
+            run_attempt TEXT
         )
     """)
     columns = {row[1] for row in con.execute("PRAGMA table_info(page_fetches)")}
-    for name in ("seller", "products", "structured_offers", "normalized_prices", "commercial_terms", "visual_evidence", "commercial_signals"):
+    for name in ("seller", "products", "structured_offers", "normalized_prices", "commercial_terms", "visual_evidence", "commercial_signals", "run_id", "run_attempt"):
         if name not in columns:
             con.execute(f"ALTER TABLE page_fetches ADD COLUMN {name} TEXT")
     con.executescript("""
@@ -613,8 +616,8 @@ def store_fetch(con, url, status, result=None):
         INSERT OR REPLACE INTO page_fetches
         (url,domain,title,prices,phones,keywords,excerpt,status,fetched_at,
          seller,products,structured_offers,normalized_prices,commercial_terms,
-         visual_evidence,commercial_signals)
-        VALUES (?,?,?,?,?,?,?, ?,CURRENT_TIMESTAMP,?,?,?,?,?,?,?)
+         visual_evidence,commercial_signals,run_id,run_attempt)
+        VALUES (?,?,?,?,?,?,?, ?,CURRENT_TIMESTAMP,?,?,?,?,?,?,?,?,?)
     """, (
         url,
         final_domain,
@@ -631,6 +634,8 @@ def store_fetch(con, url, status, result=None):
         json.dumps(result.get("commercial_terms", {}), ensure_ascii=False),
         json.dumps(result.get("visual_evidence", []), ensure_ascii=False),
         json.dumps(result.get("commercial_signals", {}), ensure_ascii=False),
+        os.environ.get("GITHUB_RUN_ID", "local"),
+        os.environ.get("GITHUB_RUN_ATTEMPT", "1"),
     ))
     for item in result.get("normalized_prices", []):
         amount = item.get("amount")
