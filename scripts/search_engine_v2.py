@@ -60,24 +60,13 @@ def detect_product_category(text):
 
 
 def is_domestic_scope_query(query):
-    """Keep discovery focused on suppliers and stock physically offered in Iran."""
-    import re
-    value = (query or "").strip().lower()
-    if not value:
-        return False
-    overseas_trade = (
-        "exporter", "export offer", "export quotation", "exportation",
-        "fob", "cif", "santos", "metric ton exporter",
-        "صادرات", "صادرکننده", "فروش صادراتی", "بازار صادرات"
-    )
-    if any(_term_present(value, term) for term in overseas_trade):
-        return False
-    has_persian = re.search(r"[\u0600-\u06ff]", value) is not None
-    iran_anchor = any(_term_present(value, term) for term in (
-        "iran", "iranian", "ایران", "ایرانی", "داخل کشور",
-        "داخل ایران", "موجودی انبار ایران", "تحویل داخل ایران"
-    ))
-    return has_persian or iran_anchor
+    """Reject only empty queries; commodity/origin/trade words are not exclusion rules.
+
+    Domestic relevance is assessed from seller location and offer evidence after retrieval.
+    Terms such as imported, exporter, Brazil, India, FOB or CIF may describe an Iranian
+    seller's stock, a domestic producer's export-grade product, or just a product origin.
+    """
+    return bool((query or "").strip())
 
 def select_daily_queries(queries, day=None, daily_limit=50):
     """Select a rotating, category-balanced daily batch to bound network usage."""
@@ -154,6 +143,26 @@ def _term_present(text, term):
     return term in text
 
 
+def iran_locality_evidence(text, url=""):
+    """Return observable Iran-locality clues; never infer locality from commodity origin."""
+    import re
+    value = (text or "").lower()
+    host = (urlparse(url).hostname or "").lower() if url else ""
+    evidence = []
+    if host.endswith(".ir"):
+        evidence.append("iranian_domain")
+    if re.search(r"(?:\\+?98|0098)[\\s()\\-]*9?\\d", value):
+        evidence.append("iranian_phone")
+    if any(term in value for term in (
+        "ایران", "تهران", "اصفهان", "تبریز", "مشهد", "شیراز", "کرج",
+        "اهواز", "اراک", "قم", "یزد", "قزوین", "بندرعباس", "رشت",
+        "iran", "tehran", "isfahan", "tabriz", "mashhad", "shiraz",
+        "karaj", "ahvaz", "arak", "bandar abbas"
+    )):
+        evidence.append("iran_location_text")
+    return evidence
+
+
 def score_result(title, snippet, url):
     """Score product identity, trade intent, source quality and evidence separately."""
     title_text = (title or "").lower()
@@ -172,6 +181,10 @@ def score_result(title, snippet, url):
     score += min(8, len(body_trade) * 2)
     # Distribution/logistics is a discovery clue, not proof of seller identity.
     score += min(8, len(logistics_hits) * 2)
+    local_evidence = iran_locality_evidence(all_text, url)
+    if local_evidence:
+        score += min(5, len(local_evidence) * 2)
+        reasons.append("+iran_locality_evidence:" + ",".join(local_evidence[:3]))
     if title_products:
         reasons.append("+title_product:" + ",".join(title_products[:5]))
     if body_products:
@@ -222,7 +235,10 @@ def classify_result(title, snippet, url, score):
     if products and logistics and not direct_trade:
         return "review", "product_and_distribution_logistics_clue"
     if products and direct_trade and score >= 12:
-        return "high_potential", "product_and_trade_intent"
+        local_evidence = iran_locality_evidence(text, url)
+        if local_evidence:
+            return "high_potential", "product_trade_and_iran_locality_evidence:" + ",".join(local_evidence[:3])
+        return "review", "supplier_candidate_location_requires_verification"
     if products and score >= 5:
         return "review", "product_match_requires_supplier_verification"
     if products:
@@ -728,9 +744,7 @@ if __name__ == "__main__":
         if line.strip() and not line.lstrip().startswith("#")
     ]
     queries = [q for q in raw_queries if is_domestic_scope_query(q)]
-    excluded_queries = len(raw_queries) - len(queries)
-    if excluded_queries:
-        print(f"خارج از محدوده بازار داخلی حذف شد: {excluded_queries} عبارت")
+    print("دامنه جغرافیایی با شواهد محل فروشنده/موجودی پس از بازیابی ارزیابی می‌شود؛ واژه‌های واردات/صادرات فیلتر حذف نیستند.")
     if not queries:
         raise SystemExit("فایل queries.txt خالی است؛ عبارتی برای جست‌وجو وجود ندارد.")
     selected_queries = select_daily_queries(queries)
