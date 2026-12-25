@@ -99,7 +99,9 @@ def normalize_price_evidence(raw_text):
             review_reasons = []
             if currency == "IRR_TOMAN" and unit == "kg" and amount <= 1000:
                 review_reasons.append("implausibly_low_toman_per_kg")
-            confidence = 0.92 if unit else 0.72
+            if unit is None and packaging is None:
+                review_reasons.append("missing_explicit_unit_or_packaging")
+            confidence = 0.92 if unit or packaging else 0.55
             item = {
                 "amount": amount,
                 "currency": currency,
