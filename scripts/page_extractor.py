@@ -979,9 +979,23 @@ def is_valid_seller_identity(url_or_host, seller):
         "seller", "shop", "unknownseller", "نامشخص", "ناشناس", "بدوننام",
         "مدیرسایت", "مدیر", "پشتیبانی", "تیمپشتیبانی", "فروشگاه", "سایت"
     }
+    # These are institution/service identities, not commercial sugar suppliers.
+    # Keep their pages and contact details as raw leads; do not verify them as sellers.
+    non_supplier_entities = (
+        "بیمارستان", "درمانگاه", "کلینیک", "مطب", "اورژانس",
+        "داروخانه", "آزمایشگاه پزشکی", "دانشگاه علوم پزشکی",
+        "hospital", "clinic", "medical center", "medical centre",
+        "emergency department", "pharmacy", "healthcare center",
+        "health care center", "university hospital",
+    )
+    is_non_supplier_entity = any(
+        normalize_identity_text(term) in normalized
+        for term in non_supplier_entities
+    )
     return (
         normalized not in placeholders
         and len(normalized) >= 2
+        and not is_non_supplier_entity
         and not is_platform_brand_seller(url_or_host, seller)
     )
 
