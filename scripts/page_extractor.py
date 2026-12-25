@@ -56,16 +56,22 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         for match in re.finditer(pattern, clean, re.I):
             capacity_claims.append({"value": re.sub(r"[, ]", "", match.group(1)),
                                     "unit": match.group(2), "raw_evidence": match.group(0)})
-    emails = sorted(set(re.findall(
+    email_candidates = re.findall(
         r"(?<![A-Z0-9._%+-])[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}(?![A-Z0-9.-])",
         text or "", re.I
-    )))[:30]
+    )
     rfq_links = []
     if soup is not None and page_url:
         for anchor in soup.find_all("a", href=True):
             label = " ".join((anchor.get_text(" ", strip=True), anchor.get("title", ""),
                               anchor.get("aria-label", ""))).strip()
-            href = urljoin(page_url, anchor["href"].strip())
+            raw_href = anchor["href"].strip()
+            if raw_href.lower().startswith("mailto:"):
+                email_candidates.extend(re.findall(
+                    r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", raw_href, re.I
+                ))
+                continue
+            href = urljoin(page_url, raw_href)
             hint = f"{label} {href}".lower()
             if any(term in hint for term in (
                 "request a quote", "request quote", "get a quote", "rfq",
@@ -74,6 +80,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
             )):
                 if urlparse(href).scheme in ("http", "https") and href not in rfq_links:
                     rfq_links.append(href)
+    emails = sorted(set(email_candidates))[:30]
     signals = {
         "manufacturer_or_factory_claim": manufacturer_claim,
         "capacity_claims": capacity_claims[:20],
