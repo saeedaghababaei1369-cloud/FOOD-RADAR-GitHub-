@@ -24,7 +24,10 @@ TRACKING_KEYS = {
     "ref_src"
 }
 
-from scripts.market_taxonomy import PRODUCT_CATEGORIES
+try:
+    from scripts.market_taxonomy import PRODUCT_CATEGORIES
+except ModuleNotFoundError:  # direct execution: python scripts/search_engine_v2.py
+    from market_taxonomy import PRODUCT_CATEGORIES
 
 PRODUCT_TERMS = list(dict.fromkeys(
     term for terms in PRODUCT_CATEGORIES.values() for term in terms
