@@ -1116,8 +1116,26 @@ def store_fetch(con, url, status, result=None):
     if source_kind in ("news_publisher", "research_publisher", "price_aggregator"):
         result_signals["source_is_not_supplier"] = True
         result_signals["source_role"] = source_kind
-    if not is_valid_seller_identity(final_url, seller_name):
-        result_signals["seller_identity_verified"] = False
+    seller_identity_verified = is_valid_seller_identity(final_url, seller_name)
+    result_signals["seller_identity_verified"] = seller_identity_verified
+    supplier_role_evidence = result_signals.get("supplier_roles") or []
+    supplier_contact_eligible = bool(
+        seller_identity_verified
+        and not result_signals.get("source_is_not_supplier")
+        and (
+            supplier_role_evidence
+            or result_signals.get("manufacturer_or_factory_claim")
+            or result_signals.get("commercial_offer_without_public_price")
+            or result_signals.get("bulk_or_tonnage_claim")
+        )
+    )
+    # Retain every discovered phone/email as raw evidence, but expose it as a
+    # supplier contact only after both seller identity and product-market role checks.
+    result_signals["supplier_contact_eligible"] = supplier_contact_eligible
+    result_signals["contact_identity_status"] = (
+        "verified_supplier_contact" if supplier_contact_eligible
+        else "not_verified_as_supplier_contact"
+    )
     apply_price_evidence_quality_rules(result_prices, result_signals)
     for item in result_prices:
         reasons = list(item.get("review_reasons") or [])
