@@ -703,7 +703,7 @@ def migrate_non_supplier_page_records(con):
     for row in rows:
         url, seller, raw_prices, raw_signals = row
         source_kind = source_type_for_url(url)
-        host = (urlparse(url).hostname or "").lower()
+        host = (urlparse(url).hostname or "").lower().removeprefix("www.")
         try:
             signals = json.loads(raw_signals or "{}")
         except (TypeError, json.JSONDecodeError):
@@ -742,7 +742,7 @@ def migrate_non_supplier_page_records(con):
         elif source_kind in ("marketplace_or_directory", "social_platform"):
             # A platform's own .ir domain is not evidence that the listing seller is in Iran.
             evidence = [
-                item for item in signals.get("iran_local_presence_evidence", [])
+                item for item in (signals.get("iran_local_presence_evidence") or [])
                 if item not in ("iranian_country_domain", "iranian_business_domain")
             ]
             signals["iran_local_presence_evidence"] = evidence
