@@ -749,6 +749,16 @@ class DatabaseTests(unittest.TestCase):
         )
         self.assertNotEqual(status, "high_potential")
 
+    def test_iranian_news_publishers_are_review_sources_not_supplier_candidates(self):
+        status, reason = classify_result(
+            "عرضه شکر از محل موجودی کارخانجات قند و شکر",
+            "شرکت بازرگانی دولتی ایران عرضه شکر را اعلام کرد",
+            "https://snn.ir/fa/news/1", 45,
+            expected_category="sugar"
+        )
+        self.assertEqual(status, "review")
+        self.assertEqual(reason, "news_publisher_not_supplier")
+
     def test_google_news_aggregator_is_review_not_verified_supplier(self):
         status, reason = classify_result(
             "Brazilian sugar exporter bulk supplier offer",
