@@ -813,12 +813,30 @@ class DatabaseTests(unittest.TestCase):
         self.assertIn("warehouse-sugar-sacks", candidates[0]["url"])
 
 
-    def test_normalizes_price_with_kg_before_amount(self):
+    def test_normalizes_price_with_explicit_kg_before_amount(self):
         from scripts.price_normalizer import normalize_price_evidence
-        items = normalize_price_evidence("شکر کیلو ۱۰۰۰ تومان")
+        items = normalize_price_evidence("شکر هر کیلو ۱۰۰۰ تومان")
         self.assertTrue(items)
         self.assertEqual(items[0]["currency"], "IRR_TOMAN")
         self.assertEqual(items[0]["unit"], "kg")
+
+    def test_product_filter_excludes_adjacent_other_catalog_prices(self):
+        from scripts.price_normalizer import normalize_price_evidence
+        text = (
+            "پودر شکر کیسه ۵۰ کیلویی ۸,۸۵۰,۰۰۰ تومان "
+            "گلوکز زرنام گالن ۴۵ کیلوگرمی ۷,۱۱۰,۰۰۰ تومان"
+        )
+        items = normalize_price_evidence(text, product_terms=["شکر", "sugar"])
+        self.assertEqual([item["amount"] for item in items], [8850000.0])
+        self.assertEqual(items[0]["unit"], "50kg_bag")
+        self.assertEqual(items[0]["packaging"], "50kg")
+
+    def test_package_weight_is_not_misread_as_per_kg_price(self):
+        from scripts.price_normalizer import normalize_price_evidence
+        items = normalize_price_evidence("گلوکز گالن ۴۵ کیلوگرمی ۷,۱۱۰,۰۰۰ تومان")
+        self.assertTrue(items)
+        self.assertIsNone(items[0]["unit"])
+        self.assertTrue(items[0]["review_required"])
 
     def test_price_without_explicit_unit_is_quarantined_for_review(self):
         from scripts.price_normalizer import normalize_price_evidence
