@@ -42,3 +42,5 @@ jobs:
           python scripts/search_engine.py
           python scripts/radar.py
           python scripts/provider_diagnostics.py
+          python scripts/database.py
+          python scripts/report_summary.py
