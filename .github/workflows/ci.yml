@@ -29,6 +29,14 @@ jobs:
       - name: Smoke-test inactive mode without network access
         run: |
           mkdir -p data
+          backup="$(mktemp)"
+          cp data/active_products.json "$backup"
+          restore_config() {
+            cp "$backup" data/active_products.json
+            rm -f "$backup"
+          }
+          trap restore_config EXIT
+          printf '{"enabled":false,"active_products":[],"note":"CI offline safety test"}\n' > data/active_products.json
           python scripts/search_engine_v2.py
           python scripts/page_extractor.py
           python scripts/search_engine.py
