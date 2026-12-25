@@ -430,6 +430,25 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0][1], "https://supplier.example.com/sugar")
 
+    def test_bing_html_fallback_unwraps_ck_a_base64_destination(self):
+        import base64
+        from types import SimpleNamespace
+        target = "https://iran-sugar.example/suppliers/bulk"
+        token = base64.urlsafe_b64encode(target.encode()).decode().rstrip("=")
+        html = (
+            '<html><body><div class="result">'
+            '<a href="/ck/a?u=a1' + token + '&ntb=1">'
+            'فروش عمده شکر و تأمین تناژ در ایران</a>'
+            '<p>موجودی انبار و قیمت همکاری</p></div></body></html>'
+        )
+        response = SimpleNamespace(
+            text=html, status_code=200,
+            headers={"Content-Type": "text/html"}, content=html.encode()
+        )
+        results = bing_html(response)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0][1], target)
+
     def test_daily_query_rotation_is_bounded_and_category_balanced(self):
         from datetime import date
         queries = [
