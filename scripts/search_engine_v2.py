@@ -569,16 +569,20 @@ def bing_html(response):
             host = (parsed.hostname or "").lower()
             label = anchor.get_text(" ", strip=True)
             if (parsed.scheme not in ("http", "https") or not host
-                    or host.endswith(("bing.com", "microsoft.com", "msn.com"))
-                    or len(label) < 12):
+                    or host == "bing.com" or host.endswith((".bing.com", ".microsoft.com", ".msn.com"))):
                 continue
             if href in seen:
                 continue
-            seen.add(href)
             parent = anchor.parent
             context = parent.parent if parent and parent.parent else parent
             snippet = context.get_text(" ", strip=True) if context else label
-            output.append((label, href, snippet[:500]))
+            # Bing's newer layouts sometimes use short/empty anchor labels while
+            # placing the result title and description in adjacent elements.
+            if len(label) < 4 and len(snippet) < 30:
+                continue
+            title = label or host
+            seen.add(href)
+            output.append((title, href, snippet[:500]))
             if len(output) >= 30:
                 break
 
