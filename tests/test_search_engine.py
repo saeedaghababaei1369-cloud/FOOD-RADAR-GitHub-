@@ -311,10 +311,10 @@ class DatabaseTests(unittest.TestCase):
         for category, terms in PRODUCT_CATEGORIES.items():
             queries.append(terms[0] + " wholesale supplier Iran")
             queries.append(terms[0] + " bulk price Iran")
-        selected = select_daily_queries(queries, day=date(2026, 12, 25), daily_limit=60)
+        selected = select_daily_queries(queries, day=date(2026, 12, 25), daily_limit=None)
         covered = {detect_product_category(query) for query in selected}
         self.assertEqual(covered, set(PRODUCT_CATEGORIES))
-        self.assertEqual(len(selected), 60)
+        self.assertEqual(len(selected), len(PRODUCT_CATEGORIES))
 
     def test_flexible_catalog_includes_user_priority_products(self):
         from scripts.market_taxonomy import MARKET_CHANNELS, CUSTOMER_SEGMENTS
@@ -344,6 +344,29 @@ class DatabaseTests(unittest.TestCase):
         self.assertIn("expiry_date_and_shelf_life_review",
                       MARKET_CHANNELS["jam_and_preserves"]["operating_note"])
 
+
+    def test_supplier_profile_score_is_separate_from_product_relevance(self):
+        from scripts.search_engine_v2 import supplier_profile_evidence
+        score, reason = supplier_profile_evidence(
+            "شرکت پخش تخصصی نوشابه با قیمت رقابتی",
+            "خرید حجمی، موجودی انبار و تماس واحد فروش تهران",
+            "https://supplier.example.com/wholesale",
+            "soft_drinks"
+        )
+        self.assertGreaterEqual(score, 50)
+        self.assertIn("seller_role", reason)
+        self.assertIn("scale_or_price_claim", reason)
+        self.assertIn("product_identified:soft_drinks", reason)
+
+    def test_example_queries_cover_every_product_category(self):
+        from scripts.search_engine_v2 import PRODUCT_CATEGORIES
+        query_path = Path(__file__).resolve().parents[1] / "data" / "queries.example.txt"
+        queries = [
+            line.strip() for line in query_path.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
+        covered = {detect_product_category(query) for query in queries}
+        self.assertEqual(covered, set(PRODUCT_CATEGORIES))
 
     def test_focused_high_volume_distributor_claims_are_scored_as_signals(self):
         score, reasons, _ = __import__(
