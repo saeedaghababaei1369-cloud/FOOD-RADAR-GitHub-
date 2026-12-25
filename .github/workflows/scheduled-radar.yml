@@ -5,6 +5,10 @@ on:
     - cron: "0 10 * * *"
     - cron: "0 11 * * *"
   workflow_dispatch:
+  push:
+    paths:
+      - "data/active_products.json"
+      - ".github/workflows/scheduled-radar.yml"
 
 permissions:
   contents: read
