@@ -100,6 +100,7 @@ class DatabaseTests(unittest.TestCase):
         )
 
     def test_only_verified_domestic_seller_price_enters_price_history(self):
+        import sqlite3
         with tempfile.TemporaryDirectory() as tmp:
             db_path = Path(tmp) / "radar.db"
             con = sqlite3.connect(db_path)
@@ -1320,7 +1321,11 @@ class FactoryRFQSignalTests(unittest.TestCase):
             }
         ]
         apply_price_evidence_quality_rules(
-            prices, {"iran_local_presence": True, "source_is_not_supplier": False}
+            prices, {
+                "iran_local_presence": True,
+                "source_is_not_supplier": False,
+                "seller_identity_verified": True
+            }
         )
         self.assertTrue(prices[0]["review_required"])
         self.assertIn("non_toman_price_not_domestic_comparable", prices[0]["review_reasons"])
