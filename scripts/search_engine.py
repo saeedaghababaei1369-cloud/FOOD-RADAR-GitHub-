@@ -14,7 +14,7 @@ if not ACTIVE_PRODUCTS:
     print("موتور قدیمی نیز قفل است: هیچ کالایی فعال نشده و هیچ درخواست اینترنتی ارسال نمی‌شود.")
     raise SystemExit(0)
 
-BASE = Path.home() / "food_radar"
+BASE = Path(__file__).resolve().parents[1]
 DB = BASE / "data" / "radar.db"
 QUERY_FILE = BASE / "data" / "queries.txt"
 
@@ -66,6 +66,7 @@ def add_column(con, table, column, definition):
     if column not in existing:
         con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
+DB.parent.mkdir(parents=True, exist_ok=True)
 con = sqlite3.connect(DB)
 con.execute("PRAGMA journal_mode=WAL")
 
