@@ -994,6 +994,8 @@ def run(queries):
                     status_code = getattr(getattr(exc, "response", None), "status_code", None)
                     if status_code in (403, 429):
                         disabled[name] = f"HTTP {status_code}"
+                    elif status_code is not None and status_code >= 500:
+                        disabled[name] = f"temporary_http_{status_code}"
                     elif "provider_challenge:" in error:
                         disabled[name] = "anti_bot_challenge"
             elapsed = time.time() - started
