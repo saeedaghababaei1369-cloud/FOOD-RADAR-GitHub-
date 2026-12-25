@@ -2,3 +2,6 @@ requests>=2.31,<3
 feedparser>=6.0,<7
 beautifulsoup4>=4.12,<5
 pypdf>=5,<7
+pytesseract>=0.3.10,<1
+Pillow>=10,<13
+pypdfium2>=4.30,<6
