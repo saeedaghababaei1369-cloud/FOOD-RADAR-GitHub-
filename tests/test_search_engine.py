@@ -752,6 +752,34 @@ class DatabaseTests(unittest.TestCase):
         redirected.close.assert_called_once()
 
 
+    def test_news_pages_skip_contact_page_crawling_and_image_ocr(self):
+        class FakeResponse:
+            status_code = 200
+            headers = {"Content-Type": "text/html; charset=utf-8"}
+            url = "https://www.ilna.ir/news/1"
+            text = "<html><head><title>خبر عرضه شکر</title></head><body>عرضه شکر توسط کارخانه‌ها</body></html>"
+            apparent_encoding = "utf-8"
+            encoding = None
+
+            def raise_for_status(self):
+                return None
+
+            def close(self):
+                return None
+
+        with patch.object(page_extractor, "public_http_url", return_value=True), \
+             patch.object(page_extractor, "robots_allowed", return_value=True), \
+             patch.object(page_extractor, "safe_get", return_value=FakeResponse()), \
+             patch.object(page_extractor, "extract_linked_contact_pages", side_effect=AssertionError("publisher contact crawl")), \
+             patch.object(page_extractor, "extract_image_evidence", side_effect=AssertionError("publisher image OCR")):
+            result, reason = page_extractor.extract_page(
+                "https://www.ilna.ir/news/1", Mock()
+            )
+        self.assertIsNone(reason)
+        self.assertIsNotNone(result)
+        self.assertEqual(result["seller"], "")
+        self.assertEqual(result["commercial_signals"]["source_role"], "news_publisher")
+
     def test_image_candidates_prioritize_sugar_sack_and_skip_tracking(self):
         soup = BeautifulSoup("""
           <img src="/assets/pixel.gif" alt="tracking pixel" width="1" height="1">
