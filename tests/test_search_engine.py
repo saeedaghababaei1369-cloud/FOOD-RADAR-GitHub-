@@ -438,7 +438,7 @@ class DatabaseTests(unittest.TestCase):
 
     def test_commercial_signals_keep_unpriced_bulk_listing(self):
         signals = extract_commercial_signals(
-            "فروش شکر تناژ بالا زیر قیمت کارخانه جهت استعلام تماس بگیرید", []
+            "فروش شکر تناژ بالا زیر قیمت کارخانه جهت استعلام تماس بگیرید تلفن +989121234567", []
         )
         self.assertTrue(signals["bulk_or_tonnage_claim"])
         self.assertTrue(signals["factory_or_direct_claim"])
@@ -556,7 +556,7 @@ class FactoryRFQSignalTests(unittest.TestCase):
     def test_factory_without_public_price_is_kept_as_quote_lead(self):
         from scripts.page_extractor import extract_commercial_signals
         signals = extract_commercial_signals(
-            "Brazilian sugar manufacturer. Request a quote for bulk orders.",
+            "Iranian sugar manufacturer. Request a quote for bulk orders. Sales +989121234567",
             normalized_prices=[]
         )
         self.assertTrue(signals["manufacturer_or_factory_claim"])
@@ -570,7 +570,7 @@ class FactoryRFQSignalTests(unittest.TestCase):
         soup = BeautifulSoup("""
           <a href="/export/request-quote">Request a quote</a>
           <a href="mailto:sales@example.com">Sales</a>
-          <a href="tel:+902121234567">Call sales</a>
+          <a href="tel:+989121234567">Call sales</a>
           <form id="rfq-form" action="/submit-rfq"></form>
         """, "html.parser")
         signals = extract_commercial_signals(
@@ -580,11 +580,14 @@ class FactoryRFQSignalTests(unittest.TestCase):
         self.assertTrue(signals["manufacturer_or_factory_claim"])
         self.assertTrue(signals["capacity_claims"])
         self.assertIn("sales@example.com", signals["contact_emails"])
-        self.assertIn("+902121234567", signals["contact_phones"])
+        self.assertIn("+989121234567", signals["contact_phones"])
         self.assertTrue(any("submit-rfq" in link for link in signals["rfq_or_sales_links"]))
         self.assertIn("https://factory.example.com/export/request-quote",
                       signals["rfq_or_sales_links"])
         self.assertTrue(signals["price_missing"])
+        self.assertTrue(signals["iran_local_presence"])
+        self.assertTrue(signals["factory_lead_without_public_price"])
+        self.assertTrue(signals["quote_required"])
 
     def test_sugar_category_supports_turkish_and_russian_terms(self):
         self.assertEqual(detect_product_category("şeker fabrikası ihracat"), "sugar")
