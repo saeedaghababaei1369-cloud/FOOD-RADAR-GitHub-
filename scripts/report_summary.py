@@ -53,14 +53,22 @@ def main():
             if match:
                 target = "new_urls" if key == "new_unique_urls" else key
                 item[target] += int(match.group(1))
-    quality_counts = {
-        row["quality_status"] or "unreviewed": row["count"]
-        for row in con.execute("""
-            SELECT quality_status, COUNT(*) AS count
-            FROM search_results GROUP BY quality_status
-        """)
+    search_result_columns = {
+        row[1] for row in con.execute("PRAGMA table_info(search_results)")
     }
-    if active_products:
+    if "quality_status" in search_result_columns:
+        quality_counts = {
+            row["quality_status"] or "unreviewed": row["count"]
+            for row in con.execute("""
+                SELECT quality_status, COUNT(*) AS count
+                FROM search_results GROUP BY quality_status
+            """)
+        }
+    else:
+        quality_counts = {}
+    if active_products and {
+        "quality_status", "product_category"
+    }.issubset(search_result_columns):
         placeholders = ",".join("?" for _ in active_products)
         top = [
             dict(row) for row in con.execute(f"""
@@ -162,13 +170,16 @@ def main():
                 "quote_required": signals.get("quote_required", False),
                 "fetched_at": item.get("fetched_at"),
             })
-    product_category_counts = {
-        row["product_category"] or "unclassified": row["count"]
-        for row in con.execute("""
-            SELECT product_category, COUNT(*) AS count
-            FROM search_results GROUP BY product_category
-        """)
-    }
+    if "product_category" in search_result_columns:
+        product_category_counts = {
+            row["product_category"] or "unclassified": row["count"]
+            for row in con.execute("""
+                SELECT product_category, COUNT(*) AS count
+                FROM search_results GROUP BY product_category
+            """)
+        }
+    else:
+        product_category_counts = {}
     normalized_price_pages = 0
     if con.execute("""
         SELECT 1 FROM sqlite_master WHERE type='table' AND name='page_fetches'
