@@ -10,8 +10,14 @@ BASE = Path(__file__).resolve().parents[1]
 DB = BASE / "data" / "radar.db"
 OUT = BASE / "data" / "run_summary.json"
 
+try:
+    from scripts.product_config import load_active_products
+except ModuleNotFoundError:
+    from product_config import load_active_products
+
 
 def main():
+    active_products = load_active_products()
     con = sqlite3.connect(str(DB))
     con.row_factory = sqlite3.Row
     total = con.execute("SELECT COUNT(*) FROM search_results").fetchone()[0]
@@ -54,17 +60,22 @@ def main():
             FROM search_results GROUP BY quality_status
         """)
     }
-    top = [
-        dict(row) for row in con.execute("""
-            SELECT title,url,domain,relevance_score,relevance_reason,
-                   quality_status,product_category,quality_reason,found_at
-            FROM search_results
-            WHERE quality_status IN ('high_potential','review')
-            ORDER BY CASE quality_status WHEN 'high_potential' THEN 0 ELSE 1 END,
-                     relevance_score DESC, found_at DESC
-            LIMIT 30
-        """)
-    ]
+    if active_products:
+        placeholders = ",".join("?" for _ in active_products)
+        top = [
+            dict(row) for row in con.execute(f"""
+                SELECT title,url,domain,relevance_score,relevance_reason,
+                       quality_status,product_category,quality_reason,found_at
+                FROM search_results
+                WHERE quality_status IN ('high_potential','review')
+                  AND product_category IN ({placeholders})
+                ORDER BY CASE quality_status WHEN 'high_potential' THEN 0 ELSE 1 END,
+                         relevance_score DESC, found_at DESC
+                LIMIT 30
+            """, tuple(active_products))
+        ]
+    else:
+        top = []
     page_stats = {}
     page_columns = set()
     if con.execute("""
@@ -80,21 +91,41 @@ def main():
     if con.execute("""
         SELECT 1 FROM sqlite_master WHERE type='table' AND name='page_fetches'
     """).fetchone():
-        extracted_suppliers = [
-            dict(row) for row in con.execute("""
-                SELECT url,domain,title,seller,products,structured_offers,normalized_prices,commercial_terms,visual_evidence,commercial_signals,status,fetched_at
-                FROM page_fetches
-                WHERE COALESCE(seller,'') <> ''
-                   OR COALESCE(products,'') NOT IN ('','[]')
-                   OR COALESCE(structured_offers,'') NOT IN ('','[]')
-                   OR COALESCE(normalized_prices,'') NOT IN ('','[]')
-                   OR COALESCE(commercial_terms,'') NOT IN ('','{}')
-                   OR COALESCE(visual_evidence,'') NOT IN ('','[]')
-                   OR COALESCE(commercial_signals,'') NOT IN ('','{}')
-                ORDER BY fetched_at DESC
-                LIMIT 30
-            """)
-        ]
+        if {"run_id", "run_attempt"}.issubset(page_columns):
+            extracted_suppliers = [
+                dict(row) for row in con.execute("""
+                    SELECT url,domain,title,seller,products,structured_offers,normalized_prices,
+                           commercial_terms,visual_evidence,commercial_signals,status,fetched_at
+                    FROM page_fetches
+                    WHERE run_id=? AND run_attempt=?
+                      AND (
+                        COALESCE(seller,'') <> ''
+                        OR COALESCE(products,'') NOT IN ('','[]')
+                        OR COALESCE(structured_offers,'') NOT IN ('','[]')
+                        OR COALESCE(normalized_prices,'') NOT IN ('','[]')
+                        OR COALESCE(commercial_terms,'') NOT IN ('','{}')
+                        OR COALESCE(visual_evidence,'') NOT IN ('','[]')
+                        OR COALESCE(commercial_signals,'') NOT IN ('','{}')
+                      )
+                    ORDER BY fetched_at DESC LIMIT 30
+                """, (current_run_id, current_run_attempt))
+            ]
+        else:
+            extracted_suppliers = [
+                dict(row) for row in con.execute("""
+                    SELECT url,domain,title,seller,products,structured_offers,normalized_prices,
+                           commercial_terms,visual_evidence,commercial_signals,status,fetched_at
+                    FROM page_fetches
+                    WHERE COALESCE(seller,'') <> ''
+                       OR COALESCE(products,'') NOT IN ('','[]')
+                       OR COALESCE(structured_offers,'') NOT IN ('','[]')
+                       OR COALESCE(normalized_prices,'') NOT IN ('','[]')
+                       OR COALESCE(commercial_terms,'') NOT IN ('','{}')
+                       OR COALESCE(visual_evidence,'') NOT IN ('','[]')
+                       OR COALESCE(commercial_signals,'') NOT IN ('','{}')
+                    ORDER BY fetched_at DESC LIMIT 30
+                """)
+            ]
     # Publisher and research pages are evidence sources, never supplier records.
     supplier_pages_only = []
     for item in extracted_suppliers:
@@ -205,10 +236,29 @@ def main():
     run_started_at = None
     run_fresh_metrics = {
         "search_results_found": 0,
+        "search_results_received": sum(item["received"] for item in engines.values()),
+        "new_unique_urls": sum(item["new_urls"] for item in engines.values()),
+        "provider_errors": sum(item["errors"] for item in engines.values()),
+        "empty_provider_responses": sum(item["empty_results"] for item in engines.values()),
+        "provider_challenges": 0,
         "pages_fetched": 0,
         "pages_with_seller": 0,
         "price_evidence_observations": 0,
+        "price_evidence_trusted_observations": 0,
+        "price_evidence_review_required_observations": 0,
+        "price_history_observations": 0,
     }
+    for row in run_rows if False else []:
+        pass
+    if has_run_identity:
+        challenge_rows = con.execute("""
+            SELECT notes FROM search_runs WHERE run_id=? AND run_attempt=?
+        """, (current_run_id, current_run_attempt))
+    else:
+        challenge_rows = []
+    for row in challenge_rows:
+        if "provider_challenge:" in (row["notes"] or ""):
+            run_fresh_metrics["provider_challenges"] += 1
     if has_run_identity:
         run_started_at = con.execute("""
             SELECT MIN(started_at) FROM search_runs
@@ -238,6 +288,20 @@ def main():
         if price_evidence_total:
             run_fresh_metrics["price_evidence_observations"] = con.execute("""
                 SELECT COUNT(*) FROM price_evidence WHERE observed_at >= ?
+            """, (run_started_at,)).fetchone()[0]
+            evidence_columns = {row[1] for row in con.execute("PRAGMA table_info(price_evidence)")}
+            if "review_required" in evidence_columns:
+                run_fresh_metrics["price_evidence_review_required_observations"] = con.execute("""
+                    SELECT COUNT(*) FROM price_evidence
+                    WHERE observed_at >= ? AND COALESCE(review_required,0)=1
+                """, (run_started_at,)).fetchone()[0]
+                run_fresh_metrics["price_evidence_trusted_observations"] = max(
+                    0, run_fresh_metrics["price_evidence_observations"]
+                    - run_fresh_metrics["price_evidence_review_required_observations"]
+                )
+        if price_history_total:
+            run_fresh_metrics["price_history_observations"] = con.execute("""
+                SELECT COUNT(*) FROM price_history WHERE observed_at >= ?
             """, (run_started_at,)).fetchone()[0]
     report = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
