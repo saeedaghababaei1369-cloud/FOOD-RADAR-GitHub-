@@ -21,6 +21,17 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Check whether the user activated any products
+        id: product_gate
+        run: |
+          if jq -e '.enabled == true and (.active_products | type == "array") and (.active_products | length > 0)' data/active_products.json >/dev/null 2>&1; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "At least one product is explicitly activated."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "No products activated; skipping all collection and network steps."
+          fi
+
       - name: Run only at 12:00 Europe/Berlin
         id: local_time
         if: github.event_name == 'schedule'
@@ -34,13 +45,13 @@ jobs:
           fi
 
       - name: Set up Python
-        if: steps.local_time.outputs.run != 'false'
+        if: steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
       - name: Restore rolling database
-        if: steps.local_time.outputs.run != 'false'
+        if: steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
         uses: actions/cache@v4
         with:
           path: data/radar.db*
@@ -49,30 +60,30 @@ jobs:
             food-radar-db-
 
       - name: Install OCR engine
-        if: steps.local_time.outputs.run != 'false'
+        if: steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-fas tesseract-ocr-por tesseract-ocr-ara
       - name: Install dependencies
-        if: steps.local_time.outputs.run != 'false'
+        if: steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Initialize and migrate database
-        if: steps.local_time.outputs.run != 'false'
+        if: steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
         run: python scripts/database.py
 
       - name: Search public supplier sources
-        if: steps.local_time.outputs.run != 'false'
+        if: steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
         run: python scripts/search_engine_v2.py
 
       - name: Extract newly discovered public pages
-        if: steps.local_time.outputs.run != 'false'
+        if: steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
         run: python scripts/page_extractor.py
 
       - name: Generate collection summary
-        if: always() && steps.local_time.outputs.run != 'false'
+        if: always() && steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
         run: |
           if [ -f data/radar.db ]; then
             python scripts/report_summary.py
@@ -80,7 +91,7 @@ jobs:
           fi
 
       - name: Upload database and summary
-        if: always() && steps.local_time.outputs.run != 'false'
+        if: always() && steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
         uses: actions/upload-artifact@v4
         with:
           name: food-radar-data-${{ github.run_id }}
