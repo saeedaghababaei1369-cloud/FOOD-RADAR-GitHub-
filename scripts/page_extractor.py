@@ -527,102 +527,107 @@ def extract_page(url, session):
         return None, "robots_disallowed_or_unavailable"
 
     response = safe_get(url, session)
-    response.raise_for_status()
-    final_url = response.url or url
-    if final_url != url and not robots_allowed(final_url, session):
-        return None, "redirect_target_robots_disallowed"
-    content_type = response.headers.get("Content-Type", "").lower()
-    is_pdf = "application/pdf" in content_type or final_url.lower().endswith(".pdf")
-    is_image = content_type.startswith("image/")
-    structured = {"products": [], "sellers": [], "offers": []}
-    seller = ""
-    visual_evidence = []
+    try:
+        response.raise_for_status()
+        final_url = response.url or url
+        if final_url != url and not robots_allowed(final_url, session):
+            return None, "redirect_target_robots_disallowed"
+        content_type = response.headers.get("Content-Type", "").lower()
+        is_pdf = "application/pdf" in content_type or final_url.lower().endswith(".pdf")
+        is_image = content_type.startswith("image/")
+        structured = {"products": [], "sellers": [], "offers": []}
+        seller = ""
+        visual_evidence = []
 
-    if is_pdf:
-        try:
-            page_text = extract_pdf_text(response.content)
-        except RuntimeError as exc:
-            if "pdf_ocr_dependency_unavailable" in str(exc):
-                return None, "pdf_scanned_ocr_unavailable"
-            return None, f"pdf_parse_error_{type(exc).__name__}"
-        except Exception as exc:
-            return None, f"pdf_parse_error_{type(exc).__name__}"
-        if not page_text.strip():
-            return None, "pdf_scanned_or_empty_ocr"
-        title = urlparse(final_url).path.rsplit("/", 1)[-1] or "public_pdf"
-    elif is_image:
-        try:
-            page_text = ocr_image_text(response.content)
-        except Exception as exc:
-            return None, f"image_ocr_error_{type(exc).__name__}"
-        if not page_text.strip():
-            return None, "image_ocr_no_text"
-        title = urlparse(final_url).path.rsplit("/", 1)[-1] or "public_image"
-    elif content_type.startswith(("audio/", "video/")):
-        return None, "media_transcription_required"
-    elif "text/html" in content_type:
-        response.encoding = response.apparent_encoding
-        soup = BeautifulSoup(response.text, "html.parser")
-        title = soup.title.get_text(" ", strip=True) if soup.title else ""
-        structured = extract_structured_data(soup)
-        site_name = ""
-        for selector in (
-            'meta[property="og:site_name"]',
-            'meta[name="application-name"]',
-            'meta[name="author"]',
-        ):
-            tag = soup.select_one(selector)
-            if tag and tag.get("content"):
-                site_name = tag["content"].strip()
-                if site_name:
-                    break
-        seller = structured["sellers"][0] if structured["sellers"] else site_name
-        for tag in soup(["script", "style", "noscript", "svg"]):
-            tag.decompose()
-        page_text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
-        visual_evidence = extract_image_evidence(soup, final_url, session)
-        visual_text = " ".join(item.get("ocr_text", "") for item in visual_evidence if item.get("ocr_text"))
-        if visual_text:
-            page_text = f"{page_text} {visual_text}"
-    else:
-        return None, "not_html_pdf_or_image"
+        if is_pdf:
+            try:
+                page_text = extract_pdf_text(response.content)
+            except RuntimeError as exc:
+                if "pdf_ocr_dependency_unavailable" in str(exc):
+                    return None, "pdf_scanned_ocr_unavailable"
+                return None, f"pdf_parse_error_{type(exc).__name__}"
+            except Exception as exc:
+                return None, f"pdf_parse_error_{type(exc).__name__}"
+            if not page_text.strip():
+                return None, "pdf_scanned_or_empty_ocr"
+            title = urlparse(final_url).path.rsplit("/", 1)[-1] or "public_pdf"
+        elif is_image:
+            try:
+                page_text = ocr_image_text(response.content)
+            except Exception as exc:
+                return None, f"image_ocr_error_{type(exc).__name__}"
+            if not page_text.strip():
+                return None, "image_ocr_no_text"
+            title = urlparse(final_url).path.rsplit("/", 1)[-1] or "public_image"
+        elif content_type.startswith(("audio/", "video/")):
+            return None, "media_transcription_required"
+        elif "text/html" in content_type:
+            response.encoding = response.apparent_encoding
+            soup = BeautifulSoup(response.text, "html.parser")
+            title = soup.title.get_text(" ", strip=True) if soup.title else ""
+            structured = extract_structured_data(soup)
+            site_name = ""
+            for selector in (
+                'meta[property="og:site_name"]',
+                'meta[name="application-name"]',
+                'meta[name="author"]',
+            ):
+                tag = soup.select_one(selector)
+                if tag and tag.get("content"):
+                    site_name = tag["content"].strip()
+                    if site_name:
+                        break
+            seller = structured["sellers"][0] if structured["sellers"] else site_name
+            for tag in soup(["script", "style", "noscript", "svg"]):
+                tag.decompose()
+            page_text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
+            visual_evidence = extract_image_evidence(soup, final_url, session)
+            visual_text = " ".join(item.get("ocr_text", "") for item in visual_evidence if item.get("ocr_text"))
+            if visual_text:
+                page_text = f"{page_text} {visual_text}"
+        else:
+            return None, "not_html_pdf_or_image"
 
-    clean = digits(page_text)
-    price_pattern = (
-        r"\d[\d٬,.\s]{2,}\s*(?:تومان|تومن|ریال|دلار|USD|IRR)"
-        r"(?:\s*(?:هر\s*)?(?:کیلو|کیلوگرم|تن|کارتن))?"
-    )
-    prices = list(dict.fromkeys(re.findall(price_pattern, clean, re.I)))[:50]
-    phones = list(dict.fromkeys(re.findall(
-        r"(?<!\d)(?:\+98|0098|0)?9\d{9}(?!\d)|"
-        r"(?<!\d)0\d{2,3}[- ]?\d{7,8}(?!\d)", clean
-    )))[:30]
-    keywords = [
-        word for word in (
-            "عمده", "تناژ", "کارخانه", "انبار", "فروش فوری",
-            "موجودی", "بدون واسطه", "تحویل", "قیمت همکاری"
-        ) if word in page_text
-    ]
-    return {
-        "url": final_url,
-        "domain": urlparse(final_url).netloc,
-        "title": title,
-        "seller": seller,
-        "products": structured["products"],
-        "structured_offers": structured["offers"],
-        "prices": prices,
-        "commercial_terms": extract_commercial_terms(page_text),
-        "visual_evidence": visual_evidence,
-        "commercial_signals": extract_commercial_signals(page_text, normalize_price_evidence(clean)),
-        "normalized_prices": normalize_price_evidence(clean) + [
-            item for offer in structured["offers"]
-            for item in normalize_price_evidence(
-                f"{offer.get('currency', '')} {offer.get('price', '')}"
-            )
-        ],
-        "phones": phones,
-        "keywords": keywords,
-        "excerpt": page_text[:5000],
+        clean = digits(page_text)
+        price_pattern = (
+            r"\d[\d٬,.\s]{2,}\s*(?:تومان|تومن|ریال|دلار|USD|IRR)"
+            r"(?:\s*(?:هر\s*)?(?:کیلو|کیلوگرم|تن|کارتن))?"
+        )
+        prices = list(dict.fromkeys(re.findall(price_pattern, clean, re.I)))[:50]
+        phones = list(dict.fromkeys(re.findall(
+            r"(?<!\d)(?:\+98|0098|0)?9\d{9}(?!\d)|"
+            r"(?<!\d)0\d{2,3}[- ]?\d{7,8}(?!\d)", clean
+        )))[:30]
+        keywords = [
+            word for word in (
+                "عمده", "تناژ", "کارخانه", "انبار", "فروش فوری",
+                "موجودی", "بدون واسطه", "تحویل", "قیمت همکاری"
+            ) if word in page_text
+        ]
+        return {
+            "url": final_url,
+            "domain": urlparse(final_url).netloc,
+            "title": title,
+            "seller": seller,
+            "products": structured["products"],
+            "structured_offers": structured["offers"],
+            "prices": prices,
+            "commercial_terms": extract_commercial_terms(page_text),
+            "visual_evidence": visual_evidence,
+            "commercial_signals": extract_commercial_signals(page_text, normalize_price_evidence(clean)),
+            "normalized_prices": normalize_price_evidence(clean) + [
+                item for offer in structured["offers"]
+                for item in normalize_price_evidence(
+                    f"{offer.get('currency', '')} {offer.get('price', '')}"
+                )
+            ],
+            "phones": phones,
+            "keywords": keywords,
+            "excerpt": page_text[:5000],
+
+    finally:
+        response.close()
+
     }, None
 
 
