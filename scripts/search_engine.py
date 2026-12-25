@@ -2,6 +2,18 @@ import requests, feedparser, sqlite3, time, re
 from pathlib import Path
 from urllib.parse import urlparse
 
+try:
+    from scripts.product_config import load_active_products
+    from scripts.search_engine_v2 import detect_product_category
+except ModuleNotFoundError:
+    from product_config import load_active_products
+    from search_engine_v2 import detect_product_category
+
+ACTIVE_PRODUCTS = load_active_products()
+if not ACTIVE_PRODUCTS:
+    print("موتور قدیمی نیز قفل است: هیچ کالایی فعال نشده و هیچ درخواست اینترنتی ارسال نمی‌شود.")
+    raise SystemExit(0)
+
 BASE = Path.home() / "food_radar"
 DB = BASE / "data" / "radar.db"
 QUERY_FILE = BASE / "data" / "queries.txt"
@@ -66,6 +78,7 @@ queries = [
     x.strip() for x in QUERY_FILE.read_text(encoding="utf-8").splitlines()
     if x.strip() and not x.startswith("#")
 ]
+queries = [q for q in queries if detect_product_category(q) in ACTIVE_PRODUCTS]
 
 session = requests.Session()
 session.headers.update({
