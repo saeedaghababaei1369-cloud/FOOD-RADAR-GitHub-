@@ -133,7 +133,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         )
     )
     signals["factory_lead_without_public_price"] = bool(
-        signals["price_missing"] and signals["manufacturer_or_factory_claim"]
+        signals["price_missing"] and signals["factory_or_direct_claim"]
     )
     signals["rfq_link_available"] = bool(signals["rfq_or_sales_links"])
     signals["public_contact_available"] = bool(
