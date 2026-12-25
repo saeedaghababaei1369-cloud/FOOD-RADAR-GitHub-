@@ -76,8 +76,8 @@ def normalize_price_evidence(raw_text, product_terms=None):
     currency_tokens = sorted(CURRENCY, key=len, reverse=True)
     currency_re = "|".join(re.escape(x) for x in currency_tokens)
     patterns = [
-        re.compile(rf"(?P<currency>{currency_re})\\s*(?P<amount>{AMOUNT})", re.I),
-        re.compile(rf"(?P<amount>{AMOUNT})\\s*(?P<currency>{currency_re})", re.I),
+        re.compile(rf"(?P<currency>{currency_re})\s*(?P<amount>{AMOUNT})", re.I),
+        re.compile(rf"(?P<amount>{AMOUNT})\s*(?P<currency>{currency_re})", re.I),
     ]
     matches = sorted(
         (match for pattern in patterns for match in pattern.finditer(text)),
@@ -136,8 +136,8 @@ def normalize_price_evidence(raw_text, product_terms=None):
 
         packaging = None
         pack_pattern = (
-            rf"(?:{PRODUCT_CONTAINER}\\s*{PRODUCT_WEIGHT}|"
-            rf"{PRODUCT_WEIGHT}\\s*{PRODUCT_CONTAINER}|{PRODUCT_WEIGHT})"
+            rf"(?:{PRODUCT_CONTAINER}\s*{PRODUCT_WEIGHT}|"
+            rf"{PRODUCT_WEIGHT}\s*{PRODUCT_CONTAINER}|{PRODUCT_WEIGHT})"
         )
         pack_matches = list(re.finditer(pack_pattern, unit_context, re.I))
         pack = min(
