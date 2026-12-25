@@ -105,7 +105,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
         local_evidence.append("iranian_address_or_location_text")
     if any(city in clean for city in ("تهران","اصفهان","تبریز","مشهد","شیراز","کرج","اهواز","اراک","قم","یزد","قزوین","بندرعباس","رشت")):
         local_evidence.append("iranian_city_mention")
-    if re.search(r"(?:located|based|head office|factory)\\s+(?:in|at)\\s+iran", clean):
+    if re.search(r"(?:located|based|head office|factory)\s+(?:in|at)\s+iran", clean):
         local_evidence.append("iran_location_text")
     iran_local_presence = bool(local_evidence)
     role_terms = {
