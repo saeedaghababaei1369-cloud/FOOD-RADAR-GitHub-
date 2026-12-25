@@ -838,6 +838,14 @@ class DatabaseTests(unittest.TestCase):
         self.assertIsNone(items[0]["unit"])
         self.assertTrue(items[0]["review_required"])
 
+    def test_sugar_substitute_prices_are_not_sugar_commodity_prices(self):
+        from scripts.price_normalizer import normalize_price_evidence
+        items = normalize_price_evidence(
+            "شیرین‌کننده طبیعی استویا سان‌تین – شکر رژیمی ۲۲,۵۰۰,۰۰۰ تومان",
+            product_terms=["شکر", "sugar"]
+        )
+        self.assertEqual(items, [])
+
     def test_price_without_explicit_unit_is_quarantined_for_review(self):
         from scripts.price_normalizer import normalize_price_evidence
         items = normalize_price_evidence("شکر ۲۵۰٬۰۰۰ تومان")
