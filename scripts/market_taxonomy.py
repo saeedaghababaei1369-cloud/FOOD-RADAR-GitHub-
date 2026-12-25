@@ -127,7 +127,7 @@ PRODUCT_CATEGORIES = {
     "coffee": ["قهوه", "قهوه فوری", "نسکافه", "قهوه سبز", "coffee", "instant coffee", "soluble coffee"],
     "starch": ["نشاسته", "نشاسته ذرت", "نشاسته خوراکی", "corn starch", "cornstarch", "food starch", "starch"],
     "soft_drinks": ["نوشابه", "نوشابه خانواده", "نوشابه قوطی", "نوشابه گازدار", "soft drink", "soft drinks", "carbonated beverage", "soda"],
-    "eggs": ["تخم مرغ", "تخم‌مرغ", "شانه تخم مرغ", "کارتن تخم مرغ", "egg wholesale", "eggs wholesale", "eggs tray"],
+    "eggs": ["egg wholesale", "eggs wholesale", "eggs tray", "تخم مرغ", "تخم‌مرغ", "شانه تخم مرغ", "کارتن تخم مرغ"],
     "laundry_detergent": ["تاید", "پودر لباسشویی", "مایع لباسشویی", "قرص ماشین لباسشویی", "laundry detergent", "washing powder", "washing liquid"],
     "soap": ["صابون", "صابون حمام", "صابون دست", "soap wholesale", "bar soap"],
     "bleach": ["وایتکس", "مایع سفیدکننده", "سفیدکننده", "bleach", "household bleach"],
@@ -146,5 +146,5 @@ PRODUCT_CATEGORIES = {
     "sausages": ["سوسیس", "هات داگ", "sausage", "sausages", "hot dog"],
     "cold_cuts": ["کالباس", "ژامبون", "کالباس مرغ", "کالباس گوشت", "cold cuts", "deli meat", "ham"],
     "fresh_fruit": ["میوه تازه عمده", "میدان میوه", "fresh fruit wholesale"],
-    "fresh_vegetables": ["سبزی تازه عمده", "تره بار", "تره‌بار", "fresh vegetables wholesale"],
+    "fresh_vegetables": ["fresh vegetables wholesale", "سبزی تازه عمده", "تره بار", "تره‌بار"],
 }
