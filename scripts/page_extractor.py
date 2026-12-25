@@ -624,11 +624,9 @@ def extract_page(url, session):
             "phones": phones,
             "keywords": keywords,
             "excerpt": page_text[:5000],
-
+        }, None
     finally:
         response.close()
-
-    }, None
 
 
 def main():
