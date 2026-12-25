@@ -64,6 +64,14 @@ class DatabaseTests(unittest.TestCase):
             source_type_for_url("https://factory.example.ir/contact"),
             "business_website"
         )
+        self.assertEqual(
+            source_type_for_url("https://www.ilna.ir/news/1"),
+            "news_publisher"
+        )
+        self.assertEqual(
+            source_type_for_url("https://ensani.ir/fa/article/1"),
+            "research_publisher"
+        )
 
     def test_schema_and_save(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -758,6 +766,14 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(items[0]["currency"], "IRR_TOMAN")
         self.assertEqual(items[0]["unit"], "kg")
 
+    def test_price_without_explicit_unit_is_quarantined_for_review(self):
+        from scripts.price_normalizer import normalize_price_evidence
+        items = normalize_price_evidence("شکر ۲۵۰٬۰۰۰ تومان")
+        self.assertTrue(items)
+        self.assertIsNone(items[0]["unit"])
+        self.assertTrue(items[0]["review_required"])
+        self.assertIn("missing_explicit_unit_or_packaging", items[0]["review_reasons"])
+
 
     def test_default_daily_query_limit_expanded_for_social_discovery(self):
         query_file = Path(__file__).resolve().parents[1] / "data" / "queries.example.txt"
@@ -825,6 +841,30 @@ class FactoryRFQSignalTests(unittest.TestCase):
         self.assertTrue(signals["primary_supply_chain_candidate"])
         self.assertTrue(signals["commercial_offer_without_public_price"])
         self.assertTrue(signals["quote_required"])
+
+    def test_daily_queries_cover_broad_supplier_and_channel_lanes(self):
+        queries = [
+            "شکر عمده فروشی قیمت روز ایران",
+            "فروش شکر تناژ مستقیم کارخانه ایران",
+            "site:telegram.me فروش شکر برزیلی عمده",
+        ]
+        selected = select_daily_queries(queries, day=date(2026, 12, 25), daily_limit=3)
+        self.assertEqual(len(selected), 3)
+        self.assertTrue(any("site:" not in q.lower() and "کارخانه" not in q for q in selected))
+        self.assertTrue(any("کارخانه" in q or "تناژ" in q for q in selected))
+        self.assertTrue(any("site:" in q.lower() for q in selected))
+
+    def test_news_and_research_publishers_are_not_supplier_entities(self):
+        signals = extract_commercial_signals(
+            "کارخانه تولید شکر، فروش عمده و درخواست استعلام قیمت",
+            normalized_prices=[],
+            page_url="https://www.ilna.ir/news/sugar"
+        )
+        self.assertEqual(signals["source_role"], "news_publisher")
+        self.assertTrue(signals["publisher_is_not_supplier"])
+        self.assertEqual(signals["supplier_roles"], [])
+        self.assertFalse(signals["factory_lead_without_public_price"])
+        self.assertFalse(signals["commercial_offer_without_public_price"])
 
     def test_sugar_category_supports_turkish_and_russian_terms(self):
         self.assertEqual(detect_product_category("şeker fabrikası ihracat"), "sugar")
