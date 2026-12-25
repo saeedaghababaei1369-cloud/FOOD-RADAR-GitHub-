@@ -59,6 +59,39 @@ def product_local_context(text, product_terms=None, radius=220):
     return " ".join(dict.fromkeys(spans))
 
 
+GLOBAL_PRICE_REFERENCE_TERMS = (
+    "بازار جهانی", "قیمت جهانی", "قیمت بین المللی", "قیمت بین‌المللی",
+    "در سال های اخیر", "در سال‌های اخیر", "به طور کلی", "به‌طور کلی",
+    "بازارهای جهانی", "international market", "world market", "global market",
+    "historical price", "in recent years", "indicative price", "benchmark price",
+    "typically", "historically", "fob ", "cif ", "cfr ", "exw "
+)
+
+
+def is_global_price_reference(text):
+    value = (text or "").casefold()
+    return any(term.casefold() in value for term in GLOBAL_PRICE_REFERENCE_TERMS)
+
+
+def apply_price_evidence_quality_rules(prices, commercial_signals):
+    """Keep foreign, global-reference, and unlocated prices auditable but untrusted."""
+    for item in prices:
+        reasons = list(item.get("review_reasons") or [])
+        if item.get("currency") != "IRR_TOMAN":
+            reasons.append("non_toman_price_not_domestic_comparable")
+        if not commercial_signals.get("iran_local_presence"):
+            reasons.append("seller_locality_not_verified")
+        if commercial_signals.get("source_is_not_supplier"):
+            reasons.append("source_is_not_supplier")
+        if is_global_price_reference(item.get("raw_evidence")):
+            reasons.append("global_or_historical_market_reference")
+        reasons = list(dict.fromkeys(reasons))
+        item["review_reasons"] = reasons
+        item["review_required"] = bool(reasons)
+        if reasons:
+            item["confidence"] = min(float(item.get("confidence") or 0.5), 0.45)
+
+
 def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url=None, product_terms=None):
     """Extract factory/RFQ leads even when public prices are intentionally absent."""
     clean = digits(text or "").lower()
@@ -194,6 +227,7 @@ def extract_commercial_signals(text, normalized_prices=None, soup=None, page_url
             and not item.get("review_required")
             and iran_local_presence
             and not source_is_not_supplier
+            and not is_global_price_reference(item.get("raw_evidence"))
         ]),
         "price_placeholder_or_outlier_review": False,
         "price_review_reasons": [],
@@ -1084,6 +1118,21 @@ def extract_page(url, session, product_terms=None):
                 "موجودی", "بدون واسطه", "تحویل", "قیمت همکاری"
             ) if word in page_text
         ]
+        commercial_signals = extract_commercial_signals(
+            page_text, normalized_prices,
+            soup if "soup" in locals() else None, final_url,
+            product_terms=product_terms
+        )
+        apply_price_evidence_quality_rules(normalized_prices, commercial_signals)
+        commercial_signals["price_missing"] = not any(
+            item.get("currency") == "IRR_TOMAN"
+            and item.get("unit")
+            and not item.get("review_required")
+            and commercial_signals.get("iran_local_presence")
+            and not commercial_signals.get("source_is_not_supplier")
+            and not is_global_price_reference(item.get("raw_evidence"))
+            for item in normalized_prices
+        )
         return {
             "url": final_url,
             "domain": urlparse(final_url).netloc,
@@ -1095,22 +1144,15 @@ def extract_page(url, session, product_terms=None):
             "commercial_terms": extract_commercial_terms(page_text),
             "visual_evidence": visual_evidence,
             "commercial_signals": {
-                **extract_commercial_signals(
-                    page_text, normalized_prices,
-                    soup if "soup" in locals() else None, final_url,
-                    product_terms=product_terms
-                ),
+                **commercial_signals,
                 "contact_pages_checked": [
                     {key: value for key, value in item.items() if key != "text"}
                     for item in (contact_pages if "contact_pages" in locals() else [])
                 ],
                 "iranian_location_not_found_on_homepage_is_not_negative": True,
                 "locality_verification_status": (
-                    "evidence_found" if extract_commercial_signals(
-                        page_text, normalized_prices,
-                        soup if "soup" in locals() else None, final_url,
-                        product_terms=product_terms
-                    ).get("iran_local_presence") else "not_established_from_checked_pages"
+                    "evidence_found" if commercial_signals.get("iran_local_presence")
+                    else "not_established_from_checked_pages"
                 ),
             },
             "normalized_prices": normalized_prices,
