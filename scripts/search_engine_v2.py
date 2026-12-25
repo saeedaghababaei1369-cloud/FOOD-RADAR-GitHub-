@@ -755,6 +755,9 @@ ACTIVE_ENGINES = {
     "bing": bing,
     "google_news": google_news,
     "duckduckgo": duckduckgo,
+    "yahoo": yahoo,
+    "startpage": startpage,
+    "ecosia": ecosia,
 }
 
 
