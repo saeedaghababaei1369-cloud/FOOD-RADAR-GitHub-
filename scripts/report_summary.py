@@ -95,6 +95,11 @@ def main():
                 LIMIT 30
             """)
         ]
+    # Publisher and research pages are evidence sources, never supplier records.
+    extracted_suppliers = [
+        item for item in extracted_suppliers
+        if not json.loads(item.get("commercial_signals") or "{}").get("publisher_is_not_supplier", False)
+    ]
     factory_quote_candidates = []
     for item in extracted_suppliers:
         try:
@@ -139,6 +144,8 @@ def main():
                 WHERE COALESCE(normalized_prices,'') NOT IN ('','[]')
             """).fetchone()[0]
     price_evidence_total = 0
+    price_evidence_review_required_total = 0
+    price_evidence_trusted_total = 0
     price_history_total = 0
     for table, target in (("price_evidence", "evidence"), ("price_history", "history")):
         exists = con.execute(
@@ -149,6 +156,14 @@ def main():
             count = con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
             if target == "evidence":
                 price_evidence_total = count
+                evidence_columns = {row[1] for row in con.execute("PRAGMA table_info(price_evidence)")}
+                if "review_required" in evidence_columns:
+                    price_evidence_review_required_total = con.execute(
+                        "SELECT COUNT(*) FROM price_evidence WHERE COALESCE(review_required,0)=1"
+                    ).fetchone()[0]
+                price_evidence_trusted_total = max(
+                    0, price_evidence_total - price_evidence_review_required_total
+                )
             else:
                 price_history_total = count
     latest_price_observations = []
@@ -164,7 +179,7 @@ def main():
         latest_price_evidence = [
             dict(row) for row in con.execute("""
                 SELECT url,seller,product,amount,currency,unit,packaging,
-                       raw_evidence,confidence,observed_at
+                       raw_evidence,confidence,review_required,review_reasons,observed_at
                 FROM price_evidence ORDER BY observed_at DESC LIMIT 30
             """)
         ]
@@ -225,6 +240,8 @@ def main():
         "product_category_counts": product_category_counts,
         "normalized_price_pages": normalized_price_pages,
         "price_evidence_total": price_evidence_total,
+        "price_evidence_trusted_total": price_evidence_trusted_total,
+        "price_evidence_review_required_total": price_evidence_review_required_total,
         "price_history_total": price_history_total,
         "latest_price_observations": latest_price_observations,
         "latest_price_evidence": latest_price_evidence,
