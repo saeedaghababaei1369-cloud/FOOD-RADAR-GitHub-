@@ -92,6 +92,12 @@ class DatabaseTests(unittest.TestCase):
                 "شرکت نمونه شکر"
             )
         )
+        self.assertTrue(
+            page_extractor.is_platform_brand_seller(
+                "https://parsiano.ir/listing/sugar",
+                "پارسیانو | سامانه خرید و فروش محصولات کشاورزی"
+            )
+        )
 
     def test_only_verified_domestic_seller_price_enters_price_history(self):
         with tempfile.TemporaryDirectory() as tmp:
