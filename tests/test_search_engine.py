@@ -311,10 +311,10 @@ class DatabaseTests(unittest.TestCase):
         for category, terms in PRODUCT_CATEGORIES.items():
             queries.append(terms[0] + " wholesale supplier Iran")
             queries.append(terms[0] + " bulk price Iran")
-        selected = select_daily_queries(queries, day=date(2026, 12, 25), daily_limit=50)
+        selected = select_daily_queries(queries, day=date(2026, 12, 25), daily_limit=60)
         covered = {detect_product_category(query) for query in selected}
         self.assertEqual(covered, set(PRODUCT_CATEGORIES))
-        self.assertEqual(len(selected), 50)
+        self.assertEqual(len(selected), 60)
 
     def test_flexible_catalog_includes_user_priority_products(self):
         from scripts.market_taxonomy import MARKET_CHANNELS, CUSTOMER_SEGMENTS
