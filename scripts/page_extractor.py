@@ -678,8 +678,92 @@ def ensure_schema(con):
     ):
         if name not in history_columns:
             con.execute(f"ALTER TABLE price_history ADD COLUMN {name} {definition}")
+    migrate_non_supplier_page_records(con)
     quarantine_legacy_price_evidence(con)
     con.commit()
+
+
+def migrate_non_supplier_page_records(con):
+    """Correct legacy records that treated publisher/aggregator/platform brands as sellers."""
+    rows = con.execute("""
+        SELECT url,seller,normalized_prices,commercial_signals
+        FROM page_fetches
+    """).fetchall()
+    platform_names = {
+        "buskool.com": ("باسکول", "buskool"),
+        "divar.ir": ("دیوار", "divar"),
+        "sheypoor.com": ("شیپور", "sheypoor"),
+        "torob.com": ("ترب", "torob"),
+        "basalam.com": ("باسلام", "basalam"),
+        "parscenter.com": ("پارس سنتر", "parscenter"),
+        "jooyeshgar.com": ("جویشگر", "jooyeshgar"),
+        "panikad.com": ("پانیکاد", "panikad"),
+        "eforosh.com": ("ایفروش", "eforosh"),
+    }
+    for row in rows:
+        url, seller, raw_prices, raw_signals = row
+        source_kind = source_type_for_url(url)
+        host = (urlparse(url).hostname or "").lower()
+        try:
+            signals = json.loads(raw_signals or "{}")
+        except (TypeError, json.JSONDecodeError):
+            signals = {}
+        try:
+            prices = json.loads(raw_prices or "[]")
+        except (TypeError, json.JSONDecodeError):
+            prices = []
+
+        changed = False
+        if source_kind in ("news_publisher", "research_publisher", "price_aggregator"):
+            seller = ""
+            signals.update({
+                "source_role": source_kind,
+                "publisher_is_not_supplier": source_kind in ("news_publisher", "research_publisher"),
+                "source_is_not_supplier": True,
+                "supplier_roles": [],
+                "supplier_role_evidence": {},
+                "manufacturer_or_factory_claim": False,
+                "iran_local_presence": False,
+                "iran_local_presence_evidence": [],
+                "primary_supply_chain_candidate": False,
+                "commercial_offer_without_public_price": False,
+                "factory_lead_without_public_price": False,
+                "factory_lead_location_needs_verification": False,
+                "quote_required": False,
+                "locality_verification_status": "not_applicable_non_supplier_source",
+            })
+            for item in prices:
+                reasons = list(item.get("review_reasons") or [])
+                reasons.append("legacy_source_is_not_supplier")
+                item["review_reasons"] = list(dict.fromkeys(reasons))
+                item["review_required"] = True
+                item["confidence"] = min(float(item.get("confidence") or 0.5), 0.45)
+            changed = True
+        elif source_kind in ("marketplace_or_directory", "social_platform"):
+            # A platform's own .ir domain is not evidence that the listing seller is in Iran.
+            evidence = [
+                item for item in signals.get("iran_local_presence_evidence", [])
+                if item not in ("iranian_country_domain", "iranian_business_domain")
+            ]
+            signals["iran_local_presence_evidence"] = evidence
+            signals["iran_local_presence"] = bool(evidence)
+            signals["source_role"] = source_kind
+            signals["source_is_not_supplier"] = False
+            if any(name in (seller or "").casefold() for name in platform_names.get(host, ())):
+                seller = ""
+            changed = True
+        if changed:
+            con.execute("""
+                UPDATE page_fetches SET seller=?,normalized_prices=?,commercial_signals=?
+                WHERE url=?
+            """, (
+                seller, json.dumps(prices, ensure_ascii=False),
+                json.dumps(signals, ensure_ascii=False), url
+            ))
+        con.execute("""
+            UPDATE sources SET source_type=?
+            WHERE url=?
+        """, (source_kind, url))
 
 
 def _contains_product_term(text, term):
