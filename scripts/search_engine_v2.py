@@ -198,21 +198,32 @@ def iran_locality_evidence(text, url=""):
     value = (text or "").lower()
     host = (urlparse(url).hostname or "").lower() if url else ""
     evidence = []
-    if host.endswith(".ir"):
-        evidence.append("iranian_domain")
+    platform_hosts = (
+        "divar.ir", "sheypoor.com", "torob.com", "basalam.com",
+        "buskool.com", "parscenter.com", "t.me", "telegram.me",
+        "instagram.com", "facebook.com", "linkedin.com"
+    )
+    is_platform = any(host == item or host.endswith("." + item) for item in platform_hosts)
+    if host.endswith(".ir") and not is_platform:
+        evidence.append("iranian_business_domain")
     iran_phone_pattern = (
         r"(?<!\d)(?:(?:\+98|0098)[\s().-]*9\d{9}|09\d{9}|"
         r"(?:\+98|0098)[\s().-]*\d{2,3}[\s().-]*\d{7,8})(?!\d)"
     )
     if re.search(iran_phone_pattern, value):
         evidence.append("iranian_phone")
-    if any(term in value for term in (
-        "ایران", "تهران", "اصفهان", "تبریز", "مشهد", "شیراز", "کرج",
-        "اهواز", "اراک", "قم", "یزد", "قزوین", "بندرعباس", "رشت",
-        "iran", "tehran", "isfahan", "tabriz", "mashhad", "shiraz",
-        "karaj", "ahvaz", "arak", "bandar abbas"
-    )):
-        evidence.append("iran_location_text")
+    persian_location = (
+        r"(?:آدرس|نشانی|دفتر\s+(?:مرکزی|فروش)|کارخانه|مستقر|واقع)\s*"
+        r"(?:در|:|：)?\s*.{0,45}(?:ایران|تهران|اصفهان|تبریز|مشهد|شیراز|کرج|"
+        r"اهواز|اراک|قم|یزد|قزوین|بندرعباس|رشت)"
+    )
+    english_location = (
+        r"(?:based|located|head\s+office|factory|registered)\s+"
+        r"(?:in|at)\s+(?:iran|tehran|isfahan|tabriz|mashhad|shiraz|karaj|"
+        r"ahvaz|arak|qom|yazd|qazvin|bandar\s+abbas|rasht)"
+    )
+    if re.search(persian_location, value) or re.search(english_location, value):
+        evidence.append("iran_business_location_context")
     return evidence
 
 
