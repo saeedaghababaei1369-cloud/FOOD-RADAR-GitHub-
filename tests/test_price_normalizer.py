@@ -47,6 +47,17 @@ class PersianPriceParsingTests(unittest.TestCase):
             rows[0]["review_reasons"]
         )
 
+    def test_unmatched_product_price_is_preserved_as_review_evidence(self):
+        rows = normalize_price_evidence(
+            "گلوکز زرنام گالن ۴۵ کیلوگرمی ۷,۱۱۰,۰۰۰ تومان",
+            product_terms=["شکر", "sugar"]
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["amount"], 7110000)
+        self.assertTrue(rows[0]["review_required"])
+        self.assertEqual(rows[0]["product_match_status"], "unmatched")
+        self.assertIn("price_product_context_not_matched", rows[0]["review_reasons"])
+
     def test_three_kilo_pack_price_is_not_mislabeled_as_per_kg(self):
         rows = normalize_price_evidence(
             "قیمت بسته ۳ کیلویی شکر ۳۴۵,۰۰۰ تومان",
