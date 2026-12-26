@@ -43,6 +43,13 @@ class PersianPriceParsingTests(unittest.TestCase):
         self.assertEqual(row["total_net_weight_kg"], 125)
         self.assertEqual(row["price_per_kg"], 20000)
 
+    def test_explicit_one_sack_is_normalized_as_single_package(self):
+        row = normalize_commercial_price("قیمت ۵۰۰,۰۰۰ تومان برای یک گونی ۲۵ کیلویی")
+        self.assertEqual(row["package_count"], 1)
+        self.assertEqual(row["total_net_weight_kg"], 25)
+        self.assertEqual(row["price_per_kg"], 20000)
+        self.assertEqual(row["normalization_status"], "normalized")
+
     def test_weight_without_explicit_package_count_is_not_normalized(self):
         row = normalize_commercial_price("قیمت ۲,۵۰۰,۰۰۰ تومان برای گونی ۲۵ کیلویی")
         self.assertIsNone(row["package_count"])
