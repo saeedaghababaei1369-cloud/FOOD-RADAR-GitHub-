@@ -15,7 +15,7 @@ import requests
 from bs4 import BeautifulSoup
 
 try:
-    from scripts.price_normalizer import normalize_price_evidence
+    from scripts.price_normalizer import normalize_price_evidence, normalize_commercial_price
     from scripts.market_taxonomy import PRODUCT_CATEGORIES
     from scripts.product_config import load_active_products
 except ImportError:  # direct script execution from scripts/
@@ -1515,6 +1515,11 @@ def extract_page(url, session, product_terms=None):
         commercial_signals["seller_identity_status"] = (
             "identified" if seller else "not_established_from_checked_pages"
         )
+        for price_item in normalized_prices:
+            package_data = normalize_commercial_price(
+                price_item.get("raw_evidence", "")
+            )
+            price_item["package_normalization"] = package_data
         apply_price_evidence_quality_rules(normalized_prices, commercial_signals)
         commercial_signals["price_missing"] = not any(
             item.get("currency") == "IRR_TOMAN"
