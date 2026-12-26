@@ -981,6 +981,7 @@ def reclassify_known_non_supplier_results(con):
     return changed
 
 
+QUERIES_PER_PRODUCT_PER_RUN = 6
 DAILY_QUERIES_PER_PRODUCT = 24
 MAX_DAILY_QUERIES = 53
 
@@ -991,6 +992,12 @@ def daily_query_limit(active_products):
     if count <= 0:
         return 0
     return max(count, min(DAILY_QUERIES_PER_PRODUCT * count, MAX_DAILY_QUERIES))
+
+
+def limit_queries_per_run(queries, active_products):
+    """Spread each product's daily query budget across scheduled runs."""
+    run_limit = QUERIES_PER_PRODUCT_PER_RUN * len(active_products or ())
+    return list(queries or [])[:run_limit]
 
 
 def apply_daily_query_budget(queries, executed_queries, daily_limit):
@@ -1038,8 +1045,12 @@ def run(queries):
             f"عبارت از {daily_limit}؛ هیچ درخواست جدیدی ارسال نشد."
         )
         return
-    queries = remaining_queries
-    print(f"عبارت‌های مجاز باقی‌مانده امروز: {len(queries)} از سقف {daily_limit}")
+    queries = limit_queries_per_run(remaining_queries, active_products)
+    print(
+        f"این نوبت: {len(queries)} عبارت؛ "
+        f"بودجه روزانه: {daily_limit}؛ "
+        f"مصرف‌شده پیش از این نوبت: {len(executed_queries)}"
+    )
     connect().close()
     disabled = {}
     for query in queries:
