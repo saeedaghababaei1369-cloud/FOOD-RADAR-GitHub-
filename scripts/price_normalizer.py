@@ -259,7 +259,8 @@ def normalize_commercial_price(text, currency="تومان"):
     if (result["package_count"] is None and weight
             and re.search(r"(?:گونی|کیسه|sack|bag)\s*"
                           r"[0-9]+(?:\.[0-9]+)?\s*"
-                          r"(?:کیلویی|کیلوگرمی|کیلو|kg)\b", raw, re.I)):
+                          r"(?:کیلویی|کیلوگرمی|کیلو|kg)\b", raw, re.I)
+            and not re.search(r"برای\s*(?:یک\s*)?(?:گونی|کیسه|sack|bag)", raw, re.I)):
         result["package_count"] = 1
         result["evidence"].append("explicit_single_sale_unit")
 
