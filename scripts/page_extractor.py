@@ -765,6 +765,13 @@ def ensure_schema(con):
             confidence REAL,
             review_required INTEGER DEFAULT 0,
             review_reasons TEXT,
+            sale_unit TEXT,
+            package_count INTEGER,
+            net_weight_per_package_kg REAL,
+            total_net_weight_kg REAL,
+            package_price_per_kg REAL,
+            package_normalization_confidence REAL,
+            package_normalization_status TEXT,
             observed_at TEXT DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(url, amount, currency, unit, packaging, raw_evidence)
         );
@@ -785,6 +792,13 @@ def ensure_schema(con):
     for name, definition in (
         ("review_required", "INTEGER DEFAULT 0"),
         ("review_reasons", "TEXT"),
+        ("sale_unit", "TEXT"),
+        ("package_count", "INTEGER"),
+        ("net_weight_per_package_kg", "REAL"),
+        ("total_net_weight_kg", "REAL"),
+        ("package_price_per_kg", "REAL"),
+        ("package_normalization_confidence", "REAL"),
+        ("package_normalization_status", "TEXT"),
     ):
         if name not in evidence_columns:
             con.execute(f"ALTER TABLE price_evidence ADD COLUMN {name} {definition}")
@@ -1198,13 +1212,22 @@ def store_fetch(con, url, status, result=None):
         con.execute("""
             INSERT OR IGNORE INTO price_evidence
             (url,seller,product,amount,currency,unit,packaging,raw_evidence,confidence,
-             review_required,review_reasons)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?)
+             review_required,review_reasons,sale_unit,package_count,
+             net_weight_per_package_kg,total_net_weight_kg,package_price_per_kg,
+             package_normalization_confidence,package_normalization_status)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """, (
             final_url, seller, product, amount, currency, item.get("unit") or "",
             item.get("packaging") or "", raw_evidence, item.get("confidence"),
             int(bool(item.get("review_required"))),
-            json.dumps(item.get("review_reasons", []), ensure_ascii=False)
+            json.dumps(item.get("review_reasons", []), ensure_ascii=False),
+            (item.get("package_normalization") or {}).get("sale_unit"),
+            (item.get("package_normalization") or {}).get("package_count"),
+            (item.get("package_normalization") or {}).get("net_weight_per_package_kg"),
+            (item.get("package_normalization") or {}).get("total_net_weight_kg"),
+            (item.get("package_normalization") or {}).get("price_per_kg"),
+            (item.get("package_normalization") or {}).get("confidence"),
+            (item.get("package_normalization") or {}).get("normalization_status")
         ))
         # Keep questionable evidence auditable, but do not pollute trusted price history.
         signals = result.get("commercial_signals", {})
