@@ -1548,5 +1548,29 @@ class DailyQueryBudgetTests(unittest.TestCase):
         )
 
 
+class SourceQueryCoverageTests(unittest.TestCase):
+    def test_sugar_queries_cover_major_public_iranian_marketplaces_and_social_channels(self):
+        from scripts.search_engine_v2 import detect_product_category
+        query_file = Path(__file__).resolve().parents[1] / "data" / "queries.example.txt"
+        queries = [
+            line.strip() for line in query_file.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
+        required_domains = (
+            "torob.com", "basalam.com", "parscenter.com", "jooyeshgar.com",
+            "panikad.com", "eforosh.com", "iran-tejarat.com", "shahr24.com",
+            "facebook.com", "tiktok.com", "x.com", "linkedin.com",
+            "youtube.com", "aparat.com", "splus.ir", "igap.net",
+            "soroushplus.com", "whatsapp.com"
+        )
+        for domain in required_domains:
+            with self.subTest(domain=domain):
+                self.assertTrue(
+                    any(domain in query and detect_product_category(query) == "sugar"
+                        for query in queries),
+                    f"Missing sugar discovery query for {domain}"
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
