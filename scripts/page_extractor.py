@@ -27,11 +27,11 @@ BASE = Path(__file__).resolve().parents[1]
 DB = BASE / "data" / "radar.db"
 USER_AGENT = "FoodRadar/1.0 (+public-page research)"
 TIMEOUT = 10
-BATCH_SIZE = 12
+BATCH_SIZE = 100
 MAX_REDIRECTS = 5
 
 
-MAX_IMAGES_PER_PAGE = 2
+MAX_IMAGES_PER_PAGE = 4
 MAX_IMAGE_BYTES = 4 * 1024 * 1024
 IMAGE_HINTS = (
     "sugar", "shakar", "شکر", "قند", "bag", "sack", "گونی",
