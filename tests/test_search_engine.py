@@ -1257,9 +1257,12 @@ class DatabaseTests(unittest.TestCase):
             "گلوکز زرنام گالن ۴۵ کیلوگرمی ۷,۱۱۰,۰۰۰ تومان"
         )
         items = normalize_price_evidence(text, product_terms=["شکر", "sugar"])
-        self.assertEqual([item["amount"] for item in items], [8850000.0])
+        self.assertEqual([item["amount"] for item in items], [8850000.0, 7110000.0])
         self.assertEqual(items[0]["unit"], "50kg_bag")
         self.assertEqual(items[0]["packaging"], "50kg")
+        self.assertTrue(items[1]["review_required"])
+        self.assertEqual(items[1]["product_match_status"], "unmatched")
+        self.assertIn("price_product_context_not_matched", items[1]["review_reasons"])
 
     def test_package_weight_is_not_misread_as_per_kg_price(self):
         from scripts.price_normalizer import normalize_price_evidence
@@ -1290,7 +1293,12 @@ class DatabaseTests(unittest.TestCase):
             "شیرین‌کننده طبیعی استویا سان‌تین – شکر رژیمی ۲۲,۵۰۰,۰۰۰ تومان",
             product_terms=["شکر", "sugar"]
         )
-        self.assertEqual(items, [])
+        self.assertEqual(len(items), 1)
+        self.assertTrue(items[0]["review_required"])
+        self.assertIn(
+            "product_context_excluded_from_active_category",
+            items[0]["review_reasons"]
+        )
 
     def test_price_without_explicit_unit_is_quarantined_for_review(self):
         from scripts.price_normalizer import normalize_price_evidence
