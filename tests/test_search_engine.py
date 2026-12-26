@@ -1622,3 +1622,25 @@ class CommercialPackagePriceNormalizationTests(unittest.TestCase):
         queries = [f"q{i}" for i in range(120)]
         self.assertEqual(len(limit_queries_per_run(queries, {"sugar", "rice"})), 53)
         self.assertEqual(limit_queries_per_run(queries, set()), [])
+
+
+class PersianAndFinglishTradeVocabularyTests(unittest.TestCase):
+    def test_trade_terms_include_common_persian_and_finglish_variants(self):
+        from scripts.search_engine_v2 import TRADE_TERMS
+        expected = (
+            "توزیع", "توزیع کننده", "توزیع‌کننده", "بنکداری",
+            "بازرگانی", "شرکت بازرگانی", "pakhsh", "pakhshi",
+            "tozi", "tozie", "bonakdar", "bonakdari",
+            "bazargani", "bazargan", "tejarat",
+        )
+        for term in expected:
+            self.assertIn(term, TRADE_TERMS)
+
+    def test_finglish_distribution_terms_surface_supplier_role_evidence(self):
+        from scripts.search_engine_v2 import supplier_profile_evidence
+        for term in ("pakhsh", "tozi", "bonakdari", "bazargani"):
+            score, reasons = supplier_profile_evidence(
+                f"sugar {term} wholesale Iran", "", "https://example.ir"
+            )
+            self.assertGreater(score, 0, term)
+            self.assertIn("seller_role", reasons, term)
