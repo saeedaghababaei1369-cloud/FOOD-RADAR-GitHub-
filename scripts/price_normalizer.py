@@ -114,25 +114,30 @@ def normalize_price_evidence(raw_text, product_terms=None):
         previous_end = max(previous_end, end)
 
         folded_context = context.casefold()
-        if any(term.casefold() in folded_context for term in EXCLUDED_PRODUCT_CONTEXTS):
-            continue
+        excluded_product_context = any(
+            term.casefold() in folded_context for term in EXCLUDED_PRODUCT_CONTEXTS
+        )
+        matched_product_term = None
+        product_context_mismatch = False
         if product_terms:
-            matched_product = False
             for term in product_terms:
-                term = (term or "").casefold().strip()
-                if not term:
+                original_term = (term or "").strip()
+                normalized_term = original_term.casefold()
+                if not normalized_term:
                     continue
-                if re.search(r"[a-z]", term):
-                    matched_product = bool(re.search(
-                        rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])",
+                if re.search(r"[a-z]", normalized_term):
+                    matched = bool(re.search(
+                        rf"(?<![a-z0-9]){re.escape(normalized_term)}(?![a-z0-9])",
                         folded_context, re.I
                     ))
                 else:
-                    matched_product = term in folded_context
-                if matched_product:
-                    break
-            if not matched_product:
-                continue
+                    matched = normalized_term in folded_context
+                if matched and (
+                    matched_product_term is None
+                    or len(original_term) > len(matched_product_term)
+                ):
+                    matched_product_term = original_term
+            product_context_mismatch = matched_product_term is None
 
         unit_candidates = []
         for unit_pattern, unit_name in UNIT_PATTERNS:
@@ -178,6 +183,10 @@ def normalize_price_evidence(raw_text, product_terms=None):
         review_reasons = []
         if currency == "IRR_TOMAN" and unit == "kg" and amount <= 1000:
             review_reasons.append("implausibly_low_toman_per_kg")
+        if excluded_product_context:
+            review_reasons.append("product_context_excluded_from_active_category")
+        if product_context_mismatch:
+            review_reasons.append("price_product_context_not_matched")
 
         # Keep adjacent-product prices as evidence, but do not silently treat
         # rock-candy prices as commodity sugar prices.
@@ -208,6 +217,12 @@ def normalize_price_evidence(raw_text, product_terms=None):
             "confidence": confidence,
             "review_required": bool(review_reasons),
             "review_reasons": review_reasons,
+            "product_label": matched_product_term,
+            "product_match_status": (
+                "excluded_context" if excluded_product_context
+                else "matched" if matched_product_term
+                else "unmatched" if product_terms else "not_requested"
+            ),
         }
         if item not in results:
             results.append(item)
