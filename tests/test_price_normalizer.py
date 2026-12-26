@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.price_normalizer import normalize_price_evidence
+from scripts.price_normalizer import normalize_price_evidence, normalize_commercial_price
 from scripts.page_extractor import ensure_schema, store_fetch
 
 
@@ -22,6 +22,27 @@ class PersianPriceParsingTests(unittest.TestCase):
         self.assertTrue(rows)
         self.assertTrue(all(r["review_required"] for r in rows))
         self.assertTrue(all("implausibly_low_toman_per_kg" in r["review_reasons"] for r in rows))
+
+    def test_multiple_sacks_use_explicit_package_count_for_total_weight(self):
+        row = normalize_commercial_price("قیمت ۲,۵۰۰,۰۰۰ تومان برای ۵ گونی ۲۵ کیلویی")
+        self.assertEqual(row["package_count"], 5)
+        self.assertEqual(row["net_weight_per_package_kg"], 25)
+        self.assertEqual(row["total_net_weight_kg"], 125)
+        self.assertEqual(row["price_per_kg"], 20000)
+        self.assertEqual(row["normalization_status"], "normalized")
+
+    def test_multiple_cartons_use_explicit_package_count(self):
+        row = normalize_commercial_price("قیمت ۱,۲۰۰,۰۰۰ تومان برای ۲ کارتن ۱۲ کیلوگرمی")
+        self.assertEqual(row["package_count"], 2)
+        self.assertEqual(row["total_net_weight_kg"], 24)
+        self.assertEqual(row["price_per_kg"], 50000)
+
+    def test_pallet_count_and_lot_weight_remain_ambiguous(self):
+        row = normalize_commercial_price("قیمت ۲۰,۰۰۰,۰۰۰ تومان برای ۲ پالت، وزن ۱ تن")
+        self.assertEqual(row["package_count"], 2)
+        self.assertIsNone(row["total_net_weight_kg"])
+        self.assertIsNone(row["price_per_kg"])
+        self.assertEqual(row["normalization_status"], "price_found_weight_ambiguous")
 
     def test_review_price_is_preserved_but_not_added_to_history(self):
         with tempfile.TemporaryDirectory() as tmp:
