@@ -19,7 +19,7 @@ try:
     from scripts.market_taxonomy import PRODUCT_CATEGORIES
     from scripts.product_config import load_active_products
 except ImportError:  # direct script execution from scripts/
-    from price_normalizer import normalize_price_evidence
+    from price_normalizer import normalize_price_evidence, normalize_commercial_price
     from market_taxonomy import PRODUCT_CATEGORIES
     from product_config import load_active_products
 
