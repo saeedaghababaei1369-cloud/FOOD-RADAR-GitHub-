@@ -1535,7 +1535,7 @@ class FactoryRFQSignalTests(unittest.TestCase):
 class DailyQueryBudgetTests(unittest.TestCase):
     def test_daily_query_limit_expands_sugar_coverage_without_changing_active_products(self):
         from scripts.search_engine_v2 import daily_query_limit
-        self.assertEqual(daily_query_limit({"sugar"}), 24)
+        self.assertEqual(daily_query_limit({"sugar"}), 53)
         self.assertEqual(daily_query_limit(set()), 0)
         self.assertEqual(daily_query_limit({"sugar", "rice", "oil"}), 53)
 
@@ -1549,12 +1549,11 @@ class DailyQueryBudgetTests(unittest.TestCase):
 
 
 class QueryBatchingTests(unittest.TestCase):
-    def test_daily_queries_are_spread_across_four_scheduled_runs(self):
+    def test_single_daily_run_uses_the_full_daily_query_budget(self):
         from scripts.search_engine_v2 import limit_queries_per_run
-        queries = [f"q{i}" for i in range(24)]
-        self.assertEqual(limit_queries_per_run(queries, {"sugar"}), queries[:6])
-        self.assertEqual(limit_queries_per_run(queries[6:], {"sugar"}), queries[6:12])
-        self.assertEqual(limit_queries_per_run(queries, {"sugar", "rice"}), queries[:12])
+        queries = [f"q{i}" for i in range(80)]
+        self.assertEqual(limit_queries_per_run(queries, {"sugar"}), queries[:53])
+        self.assertEqual(limit_queries_per_run(queries, {"sugar", "rice"}), queries[:53])
 
 
 class SourceQueryCoverageTests(unittest.TestCase):
