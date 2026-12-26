@@ -175,7 +175,7 @@ TRADE_TERMS = [
     "تجارت", "تجاری", "فروشنده", "واردکننده", "صادرکننده",
     "قیمت همکاری", "مستقیم", "بدون واسطه", "موجودی", "عرضه",
     "pakhsh", "pakhshi", "tozi", "tozie", "tozi konande",
-    "bonakdar", "bonakdari", "bonakdari", "bazargani", "bazargan",
+    "bonakdar", "bonakdari", "bazargani", "bazargan",
     "tejarat", "tejarati",
     "supplier", "wholesale", "bulk", "refinery", "exporter",
     "importer", "mill direct", "metric ton", "mt", "fob", "cif",
