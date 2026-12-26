@@ -37,6 +37,19 @@ class PersianPriceParsingTests(unittest.TestCase):
         self.assertEqual(row["total_net_weight_kg"], 24)
         self.assertEqual(row["price_per_kg"], 50000)
 
+    def test_dotted_thousands_price_is_parsed(self):
+        row = normalize_commercial_price("قیمت ۲.۵۰۰.۰۰۰ تومان برای ۵ گونی ۲۵ کیلویی")
+        self.assertEqual(row["total_price"], 2500000)
+        self.assertEqual(row["total_net_weight_kg"], 125)
+        self.assertEqual(row["price_per_kg"], 20000)
+
+    def test_weight_without_explicit_package_count_is_not_normalized(self):
+        row = normalize_commercial_price("قیمت ۲,۵۰۰,۰۰۰ تومان برای گونی ۲۵ کیلویی")
+        self.assertIsNone(row["package_count"])
+        self.assertIsNone(row["total_net_weight_kg"])
+        self.assertIsNone(row["price_per_kg"])
+        self.assertEqual(row["normalization_status"], "price_found_weight_ambiguous")
+
     def test_pallet_count_and_lot_weight_remain_ambiguous(self):
         row = normalize_commercial_price("قیمت ۲۰,۰۰۰,۰۰۰ تومان برای ۲ پالت، وزن ۱ تن")
         self.assertEqual(row["package_count"], 2)
