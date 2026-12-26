@@ -1540,7 +1540,7 @@ class DailyQueryBudgetTests(unittest.TestCase):
         self.assertEqual(daily_query_limit({"sugar", "rice", "oil"}), 53)
 
     def test_daily_budget_still_deduplicates_across_runs(self):
-        from scripts.search_engine_v2 import apply_daily_query_budget
+        from scripts.search_engine_v2 import apply_daily_query_budget, daily_query_limit
         queries = ["q1", "q2", "q1", "q3"]
         self.assertEqual(
             apply_daily_query_budget(queries, {"q1"}, daily_query_limit({"sugar"})),
