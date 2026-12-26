@@ -995,8 +995,14 @@ def daily_query_limit(active_products):
 
 
 def limit_queries_per_run(queries, active_products):
-    """Spread each product's daily query budget across scheduled runs."""
-    run_limit = QUERIES_PER_PRODUCT_PER_RUN * len(active_products or ())
+    """Use one shared hard cap across all active products in the daily run."""
+    product_count = len(active_products or ())
+    if product_count <= 0:
+        return []
+    run_limit = min(
+        QUERIES_PER_PRODUCT_PER_RUN * product_count,
+        MAX_DAILY_QUERIES
+    )
     return list(queries or [])[:run_limit]
 
 
