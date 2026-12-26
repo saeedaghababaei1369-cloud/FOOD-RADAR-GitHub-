@@ -2,8 +2,7 @@ name: FOOD RADAR scheduled collection
 
 on:
   schedule:
-    - cron: "0 10 * * *"
-    - cron: "0 11 * * *"
+    - cron: "0 */6 * * *"
   workflow_dispatch:
   push:
     paths:
@@ -35,20 +34,8 @@ jobs:
             echo "No products activated; skipping all collection and network steps."
           fi
 
-      - name: Run only at 12:00 Europe/Berlin
-        id: local_time
-        if: github.event_name == 'schedule'
-        run: |
-          local_hour="$(TZ=Europe/Berlin date +%H)"
-          if [ "$local_hour" = "12" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping duplicate UTC schedule; local Berlin time is $local_hour:00."
-          fi
-
       - name: Set up Python
-        if: steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
+        if: steps.product_gate.outputs.enabled == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
