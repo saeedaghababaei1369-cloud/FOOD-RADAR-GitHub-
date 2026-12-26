@@ -114,9 +114,13 @@ def select_daily_queries(queries, day=None, daily_limit=None):
         "rubika", "eitaa", "bale", "ble.ir", "facebook", "linkedin"
     )
     supply_terms = (
-        "کارخانه", "تولیدکننده", "واردکننده", "شرکت پخش", "تأمین کننده",
-        "تامین کننده", "تناژ", "انبار", "محموله", "warehouse", "manufacturer",
-        "distributor", "importer", "wholesaler", "bulk supplier"
+        "کارخانه", "تولیدکننده", "واردکننده", "شرکت پخش", "پخش کننده",
+        "پخش‌کننده", "توزیع کننده", "توزیع‌کننده", "بنکدار", "بنکداری",
+        "بازرگانی", "شرکت بازرگانی", "تأمین کننده", "تامین کننده",
+        "تناژ", "انبار", "محموله", "warehouse", "manufacturer",
+        "distributor", "importer", "wholesaler", "bulk supplier",
+        "pakhsh", "pakhshi", "tozi", "tozie", "bonakdar", "bonakdari",
+        "bazargani", "bazargan", "tejarat", "tejarati"
     )
     lanes = {"broad": [], "supply": [], "channel": []}
     for query in unique:
@@ -166,8 +170,13 @@ MARKETPLACE_DOMAINS = (
 TRADE_TERMS = [
     "فروش", "خرید", "قیمت", "عمده", "تناژ", "هر تن", "تن در",
     "کیلو", "بارگیری", "انبار", "کارخانه", "واردات", "تامین",
-    "تأمین", "پخش", "بنکدار", "فروشنده", "واردکننده", "صادرکننده",
+    "تأمین", "پخش", "پخش کننده", "پخش‌کننده", "توزیع", "توزیع کننده",
+    "توزیع‌کننده", "بنکدار", "بنکداری", "بازرگانی", "شرکت بازرگانی",
+    "تجارت", "تجاری", "فروشنده", "واردکننده", "صادرکننده",
     "قیمت همکاری", "مستقیم", "بدون واسطه", "موجودی", "عرضه",
+    "pakhsh", "pakhshi", "tozi", "tozie", "tozi konande",
+    "bonakdar", "bonakdari", "bonakdari", "bazargani", "bazargan",
+    "tejarat", "tejarati",
     "supplier", "wholesale", "bulk", "refinery", "exporter",
     "importer", "mill direct", "metric ton", "mt", "fob", "cif",
     "quotation", "offer", "stock", "distributor", "manufacturer",
@@ -314,7 +323,10 @@ def supplier_profile_evidence(title, snippet, url, product_category=None):
     text = f"{title or ''} {snippet or ''} {url or ''}".lower()
     role_terms = [
         "تولیدکننده", "کارخانه", "واردکننده", "شرکت پخش", "پخش سراسری",
-        "عمده فروش", "بنکدار", "نمایندگی فروش", "توزیع کننده",
+        "پخش کننده", "پخش‌کننده", "بنکدار", "بنکداری", "بنکداری مواد غذایی",
+        "بازرگانی", "شرکت بازرگانی", "عمده فروش", "نمایندگی فروش",
+        "توزیع کننده", "توزیع‌کننده", "pakhsh", "pakhshi", "tozi",
+        "tozie", "bonakdar", "bonakdari", "bazargani", "bazargan",
         "manufacturer", "factory", "importer", "distributor", "wholesaler", "supplier"
     ]
     role_hits = [term for term in role_terms if _term_present(text, term)]
