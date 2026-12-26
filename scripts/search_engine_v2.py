@@ -981,6 +981,18 @@ def reclassify_known_non_supplier_results(con):
     return changed
 
 
+DAILY_QUERIES_PER_PRODUCT = 24
+MAX_DAILY_QUERIES = 53
+
+
+def daily_query_limit(active_products):
+    """Allow broad daily coverage while retaining a hard cap across products."""
+    count = len(active_products or ())
+    if count <= 0:
+        return 0
+    return max(count, min(DAILY_QUERIES_PER_PRODUCT * count, MAX_DAILY_QUERIES))
+
+
 def apply_daily_query_budget(queries, executed_queries, daily_limit):
     """Apply a shared daily query cap across repeated workflow runs."""
     executed = set(executed_queries or [])
@@ -1000,7 +1012,7 @@ def run(queries):
     if not queries:
         print("جست‌وجو متوقف است: برای کالاهای فعال عبارت جست‌وجوی متناظر تعریف نشده؛ هیچ درخواست شبکه‌ای ارسال نشد.")
         return
-    daily_limit = max(len(active_products), min(3 * len(active_products), 53))
+    daily_limit = daily_query_limit(active_products)
     con = connect()
     try:
         reclassified = reclassify_known_non_supplier_results(con)
@@ -1094,9 +1106,9 @@ if __name__ == "__main__":
     print("دامنه جغرافیایی با شواهد محل فروشنده/موجودی پس از بازیابی ارزیابی می‌شود؛ واژه‌های واردات/صادرات فیلتر حذف نیستند.")
     if not queries:
         raise SystemExit("فایل queries.txt خالی است؛ عبارتی برای جست‌وجو وجود ندارد.")
-    # Keep usage proportional to explicitly activated products: one baseline query
-    # per product, up to three queries per product/day, with a 53-query hard cap.
-    daily_limit = max(len(active_products), min(3 * len(active_products), 53))
+    # Broad discovery budget: 24 distinct queries per active product/day,
+    # shared across scheduled/manual workflow runs; hard cap remains 53.
+    daily_limit = daily_query_limit(active_products)
     selected_queries = select_daily_queries(queries, daily_limit=daily_limit)
     print(
         f"FOOD RADAR | queries_total={len(queries)} | "
