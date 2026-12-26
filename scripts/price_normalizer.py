@@ -28,7 +28,7 @@ UNIT_PATTERNS = [
 ]
 
 PRODUCT_CONTAINER = r"(?:کیسه|گونی|بسته|کارتن|گالن|سطل|bag|bags|sack|pack|carton|drum)"
-PRODUCT_WEIGHT = r"(\d{1,4})\s*(?:کیلو(?:گرم)?|kg)"
+PRODUCT_WEIGHT = r"(\d{1,4})\s*(?:کیلویی|کیلو(?:گرم)?|kg)"
 EXCLUDED_PRODUCT_CONTEXTS = (
     "شکر رژیمی", "قند رژیمی", "بدون شکر", "بدون قند",
     "شیرین کننده", "شیرین‌کننده", "استویا", "sugar-free",
