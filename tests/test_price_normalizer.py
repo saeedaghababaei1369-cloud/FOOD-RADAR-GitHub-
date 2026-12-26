@@ -23,6 +23,40 @@ class PersianPriceParsingTests(unittest.TestCase):
         self.assertTrue(all(r["review_required"] for r in rows))
         self.assertTrue(all("implausibly_low_toman_per_kg" in r["review_reasons"] for r in rows))
 
+    def test_comparative_price_is_retained_but_marked_for_review(self):
+        rows = normalize_price_evidence(
+            "قیمت هر کیلو شکر ۱۰,۷۱۴ تومان؛ اختلاف قیمت نسبت به هفته قبل"
+        )
+        self.assertEqual([row["amount"] for row in rows], [10714])
+        self.assertTrue(rows[0]["review_required"])
+        self.assertIn(
+            "comparative_or_historical_price_context",
+            rows[0]["review_reasons"]
+        )
+
+    def test_rock_candy_adjacent_price_is_retained_but_not_trusted_as_sugar(self):
+        rows = normalize_price_evidence(
+            "قیمت هر کیلو شکر و نبات ۱۴۴,۰۰۰ تومان",
+            product_terms=["شکر", "sugar"]
+        )
+        self.assertTrue(rows)
+        self.assertEqual(rows[0]["amount"], 144000)
+        self.assertTrue(rows[0]["review_required"])
+        self.assertIn(
+            "adjacent_product_context_requires_review",
+            rows[0]["review_reasons"]
+        )
+
+    def test_three_kilo_pack_price_is_not_mislabeled_as_per_kg(self):
+        rows = normalize_price_evidence(
+            "قیمت بسته ۳ کیلویی شکر ۳۴۵,۰۰۰ تومان",
+            product_terms=["شکر", "sugar"]
+        )
+        self.assertTrue(rows)
+        self.assertEqual(rows[0]["amount"], 345000)
+        self.assertEqual(rows[0]["unit"], "3kg_pack")
+        self.assertNotEqual(rows[0]["unit"], "kg")
+
     def test_multiple_sacks_use_explicit_package_count_for_total_weight(self):
         row = normalize_commercial_price("قیمت ۲,۵۰۰,۰۰۰ تومان برای ۵ گونی ۲۵ کیلویی")
         self.assertEqual(row["package_count"], 5)
