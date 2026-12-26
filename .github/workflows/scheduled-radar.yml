@@ -41,7 +41,7 @@ jobs:
           python-version: "3.11"
 
       - name: Restore rolling database
-        if: steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
+        if: steps.product_gate.outputs.enabled == 'true'
         uses: actions/cache@v4
         with:
           path: data/radar.db*
@@ -50,30 +50,30 @@ jobs:
             food-radar-db-
 
       - name: Install OCR engine
-        if: steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
+        if: steps.product_gate.outputs.enabled == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-fas tesseract-ocr-por tesseract-ocr-ara
       - name: Install dependencies
-        if: steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
+        if: steps.product_gate.outputs.enabled == 'true'
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Initialize and migrate database
-        if: steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
+        if: steps.product_gate.outputs.enabled == 'true'
         run: python scripts/database.py
 
       - name: Search public supplier sources
-        if: steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
+        if: steps.product_gate.outputs.enabled == 'true'
         run: python scripts/search_engine_v2.py
 
       - name: Extract newly discovered public pages
-        if: steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
+        if: steps.product_gate.outputs.enabled == 'true'
         run: python scripts/page_extractor.py
 
       - name: Generate collection summary
-        if: always() && steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
+        if: always() && steps.product_gate.outputs.enabled == 'true'
         run: |
           if [ -f data/radar.db ]; then
             python scripts/report_summary.py
@@ -81,7 +81,7 @@ jobs:
           fi
 
       - name: Upload database and summary
-        if: always() && steps.product_gate.outputs.enabled == 'true' && steps.local_time.outputs.run != 'false'
+        if: always() && steps.product_gate.outputs.enabled == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: food-radar-data-${{ github.run_id }}
