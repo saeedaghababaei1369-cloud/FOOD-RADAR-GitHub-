@@ -1201,13 +1201,19 @@ def store_fetch(con, url, status, result=None):
         os.environ.get("GITHUB_RUN_ID", "local"),
         os.environ.get("GITHUB_RUN_ATTEMPT", "1"),
     ))
+    page_product = (result.get("products") or [result.get("title", "")])[0]
     for item in result_prices:
         amount = item.get("amount")
         currency = item.get("currency")
         raw_evidence = item.get("raw_evidence") or ""
         if amount is None or not currency or not raw_evidence:
             continue
-        product = (result.get("products") or [result.get("title", "")])[0]
+        # Do not attach an unrelated page title/product to a price whose
+        # local context did not match the active product query.
+        product = item.get("product_label")
+        if product is None and item.get("product_match_status") not in ("unmatched", "excluded_context"):
+            product = page_product
+        product = product or ""
         seller = result.get("seller", "")
         con.execute("""
             INSERT OR IGNORE INTO price_evidence
