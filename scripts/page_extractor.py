@@ -18,10 +18,12 @@ try:
     from scripts.price_normalizer import normalize_price_evidence, normalize_commercial_price
     from scripts.market_taxonomy import PRODUCT_CATEGORIES
     from scripts.product_config import load_active_products
+    from scripts.media_evidence import extract_semantic_trade_evidence
 except ImportError:  # direct script execution from scripts/
     from price_normalizer import normalize_price_evidence, normalize_commercial_price
     from market_taxonomy import PRODUCT_CATEGORIES
     from product_config import load_active_products
+    from media_evidence import extract_semantic_trade_evidence
 
 BASE = Path(__file__).resolve().parents[1]
 DB = BASE / "data" / "radar.db"
@@ -1540,6 +1542,23 @@ def extract_page(url, session, product_terms=None):
             soup if "soup" in locals() else None, final_url,
             product_terms=product_terms
         )
+        # One semantic layer for ordinary text, OCR text and later ASR transcripts.
+        commercial_signals["semantic_trade_evidence"] = extract_semantic_trade_evidence(
+            page_text,
+            modality=("image_ocr" if is_image else "pdf_text_or_ocr" if is_pdf else "webpage_text"),
+            source_ref=final_url,
+            extractor=("tesseract" if is_image or is_pdf else "html_text")
+        )
+        visual_semantics = []
+        for visual_item in visual_evidence:
+            ocr_text = visual_item.get("ocr_text") or ""
+            if ocr_text.strip():
+                visual_semantics.append(extract_semantic_trade_evidence(
+                    ocr_text, modality="embedded_image_ocr",
+                    source_ref=visual_item.get("image_url") or final_url,
+                    extractor="tesseract"
+                ))
+        commercial_signals["visual_semantic_trade_evidence"] = visual_semantics
         commercial_signals["seller_identity_verified"] = is_valid_seller_identity(final_url, seller)
         commercial_signals["seller_identity_status"] = (
             "identified" if seller else "not_established_from_checked_pages"
