@@ -254,6 +254,15 @@ def normalize_commercial_price(text, currency="تومان"):
         )
         result["evidence"].append("explicit_net_weight:" + weight.group(0))
 
+    # A singular, explicitly named sale unit (e.g. "گونی ۵۰ کیلویی")
+    # represents one package; do not generalize this to an unspecified sack/bag.
+    if (result["package_count"] is None and weight
+            and re.search(r"(?:گونی|کیسه|sack|bag)\s*"
+                          r"[0-9]+(?:\.[0-9]+)?\s*"
+                          r"(?:کیلویی|کیلوگرمی|کیلو|kg)\b", raw, re.I)):
+        result["package_count"] = 1
+        result["evidence"].append("explicit_single_sale_unit")
+
     lot_weight = re.search(
         r"([0-9]+(?:\.[0-9]+)?)\s*(?:تن|metric\s*tons?)\b",
         raw, re.I
