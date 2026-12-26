@@ -1548,6 +1548,15 @@ class DailyQueryBudgetTests(unittest.TestCase):
         )
 
 
+class QueryBatchingTests(unittest.TestCase):
+    def test_daily_queries_are_spread_across_four_scheduled_runs(self):
+        from scripts.search_engine_v2 import limit_queries_per_run
+        queries = [f"q{i}" for i in range(24)]
+        self.assertEqual(limit_queries_per_run(queries, {"sugar"}), queries[:6])
+        self.assertEqual(limit_queries_per_run(queries[6:], {"sugar"}), queries[6:12])
+        self.assertEqual(limit_queries_per_run(queries, {"sugar", "rice"}), queries[:12])
+
+
 class SourceQueryCoverageTests(unittest.TestCase):
     def test_sugar_queries_cover_major_public_iranian_marketplaces_and_social_channels(self):
         from scripts.search_engine_v2 import detect_product_category
