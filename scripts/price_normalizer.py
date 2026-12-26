@@ -178,6 +178,24 @@ def normalize_price_evidence(raw_text, product_terms=None):
         review_reasons = []
         if currency == "IRR_TOMAN" and unit == "kg" and amount <= 1000:
             review_reasons.append("implausibly_low_toman_per_kg")
+
+        # Keep adjacent-product prices as evidence, but do not silently treat
+        # rock-candy prices as commodity sugar prices.
+        adjacent_product_terms = ("نبات", "rock candy")
+        if any(term in folded_context for term in adjacent_product_terms):
+            review_reasons.append("adjacent_product_context_requires_review")
+
+        # Comparative/news statements are useful market evidence, but are not
+        # necessarily a seller's current offer. Retain them outside trusted history.
+        comparative_terms = (
+            "افزایش یافت", "افزایش داشته", "کاهش یافت", "کاهش داشته",
+            "اختلاف قیمت", "تفاوت قیمت", "نسبت به", "در مقایسه با",
+            "افزایش قیمت", "کاهش قیمت", "price difference", "increased from",
+            "decreased from", "compared with", "compared to", "price rose",
+            "price fell", "up from", "down from"
+        )
+        if any(term in folded_context for term in comparative_terms):
+            review_reasons.append("comparative_or_historical_price_context")
         if unit is None:
             review_reasons.append("missing_explicit_unit_or_packaging")
         confidence = 0.92 if unit else 0.55
