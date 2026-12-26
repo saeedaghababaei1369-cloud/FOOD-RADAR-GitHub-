@@ -1532,10 +1532,6 @@ class FactoryRFQSignalTests(unittest.TestCase):
         self.assertEqual(detect_product_category("چای سیاه CTC عمده"), "tea")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class DailyQueryBudgetTests(unittest.TestCase):
     def test_daily_query_limit_expands_sugar_coverage_without_changing_active_products(self):
         from scripts.search_engine_v2 import daily_query_limit
@@ -1550,3 +1546,7 @@ class DailyQueryBudgetTests(unittest.TestCase):
             apply_daily_query_budget(queries, {"q1"}, daily_query_limit({"sugar"})),
             ["q2", "q3"]
         )
+
+
+if __name__ == "__main__":
+    unittest.main()
