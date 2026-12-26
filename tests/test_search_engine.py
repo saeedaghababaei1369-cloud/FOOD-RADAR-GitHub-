@@ -1534,3 +1534,19 @@ class FactoryRFQSignalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DailyQueryBudgetTests(unittest.TestCase):
+    def test_daily_query_limit_expands_sugar_coverage_without_changing_active_products(self):
+        from scripts.search_engine_v2 import daily_query_limit
+        self.assertEqual(daily_query_limit({"sugar"}), 24)
+        self.assertEqual(daily_query_limit(set()), 0)
+        self.assertEqual(daily_query_limit({"sugar", "rice", "oil"}), 53)
+
+    def test_daily_budget_still_deduplicates_across_runs(self):
+        from scripts.search_engine_v2 import apply_daily_query_budget
+        queries = ["q1", "q2", "q1", "q3"]
+        self.assertEqual(
+            apply_daily_query_budget(queries, {"q1"}, daily_query_limit({"sugar"})),
+            ["q2", "q3"]
+        )
