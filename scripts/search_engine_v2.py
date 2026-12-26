@@ -981,8 +981,8 @@ def reclassify_known_non_supplier_results(con):
     return changed
 
 
-QUERIES_PER_PRODUCT_PER_RUN = 6
-DAILY_QUERIES_PER_PRODUCT = 24
+QUERIES_PER_PRODUCT_PER_RUN = 53
+DAILY_QUERIES_PER_PRODUCT = 53
 MAX_DAILY_QUERIES = 53
 
 
