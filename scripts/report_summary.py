@@ -242,7 +242,11 @@ def main():
         latest_price_evidence = [
             dict(row) for row in con.execute("""
                 SELECT url,seller,product,amount,currency,unit,packaging,
-                       raw_evidence,confidence,review_required,review_reasons,observed_at
+                       raw_evidence,confidence,review_required,review_reasons,
+                       sale_unit,package_count,net_weight_per_package_kg,
+                       total_net_weight_kg,package_price_per_kg,
+                       package_normalization_confidence,package_normalization_status,
+                       observed_at
                 FROM price_evidence ORDER BY observed_at DESC LIMIT 30
             """)
         ]
