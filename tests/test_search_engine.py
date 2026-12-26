@@ -1582,3 +1582,35 @@ class SourceQueryCoverageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CommercialPackagePriceNormalizationTests(unittest.TestCase):
+    def test_carton_with_multiple_net_packs_normalizes_exactly(self):
+        from scripts.price_normalizer import normalize_commercial_price
+        parsed = normalize_commercial_price(
+            "هر کارتن ۱۲ بسته ۹۰۰ گرمی، قیمت ۱,۳۰۰,۰۰۰ تومان"
+        )
+        self.assertEqual(parsed["total_price"], 1300000)
+        self.assertEqual(parsed["package_count"], 12)
+        self.assertAlmostEqual(parsed["total_net_weight_kg"], 10.8)
+        self.assertAlmostEqual(parsed["price_per_kg"], 120370.37, places=2)
+        self.assertEqual(parsed["normalization_status"], "normalized")
+
+    def test_50kg_sack_normalizes_as_single_sale_unit(self):
+        from scripts.price_normalizer import normalize_commercial_price
+        parsed = normalize_commercial_price("گونی ۵۰ کیلویی قیمت ۵,۷۲۰,۰۰۰ تومان")
+        self.assertEqual(parsed["sale_unit"], "sack")
+        self.assertAlmostEqual(parsed["total_net_weight_kg"], 50)
+        self.assertAlmostEqual(parsed["price_per_kg"], 114400)
+
+    def test_box_without_known_pack_weight_is_not_normalized(self):
+        from scripts.price_normalizer import normalize_commercial_price
+        parsed = normalize_commercial_price("قیمت هر باکس ۷۱۴,۶۰۵ تومان")
+        self.assertEqual(parsed["normalization_status"], "price_found_weight_ambiguous")
+        self.assertIsNone(parsed["price_per_kg"])
+
+    def test_multi_product_query_limit_is_shared_and_hard_capped(self):
+        from scripts.search_engine_v2 import limit_queries_per_run
+        queries = [f"q{i}" for i in range(120)]
+        self.assertEqual(len(limit_queries_per_run(queries, {"sugar", "rice"})), 53)
+        self.assertEqual(limit_queries_per_run(queries, set()), [])
