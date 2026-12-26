@@ -57,6 +57,62 @@ class PersianPriceParsingTests(unittest.TestCase):
         self.assertIsNone(row["price_per_kg"])
         self.assertEqual(row["normalization_status"], "price_found_weight_ambiguous")
 
+    def test_package_normalization_is_persisted_to_price_evidence_and_page_fetch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            con = sqlite3.connect(str(Path(tmp) / "radar.db"))
+            ensure_schema(con)
+            package = {
+                "sale_unit": "sack", "package_count": 5,
+                "net_weight_per_package_kg": 25,
+                "total_net_weight_kg": 125,
+                "price_per_kg": 20000,
+                "confidence": 0.98,
+                "normalization_status": "normalized",
+            }
+            price = {
+                "amount": 2500000, "currency": "IRR_TOMAN", "unit": "25kg_bag",
+                "packaging": "25kg", "raw_evidence": "قیمت ۲,۵۰۰,۰۰۰ تومان برای ۵ گونی ۲۵ کیلویی",
+                "confidence": 0.92, "review_required": False,
+                "review_reasons": [], "package_normalization": package,
+            }
+            store_fetch(con, "https://example.test/sugar", "http_200", {
+                "title": "شکر", "seller": "فروشنده آزمایشی",
+                "products": ["شکر"], "normalized_prices": [price],
+            })
+            evidence = con.execute("""
+                SELECT sale_unit,package_count,net_weight_per_package_kg,
+                       total_net_weight_kg,package_price_per_kg,
+                       package_normalization_confidence,package_normalization_status
+                FROM price_evidence
+            """).fetchone()
+            page_prices = con.execute(
+                "SELECT normalized_prices FROM page_fetches"
+            ).fetchone()[0]
+            con.close()
+            self.assertEqual(evidence, ("sack", 5, 25, 125, 20000, 0.98, "normalized"))
+            self.assertIn('"package_normalization"', page_prices)
+
+    def test_legacy_price_evidence_schema_gets_package_columns(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            con = sqlite3.connect(str(Path(tmp) / "legacy.db"))
+            con.execute("""
+                CREATE TABLE price_evidence (
+                    id INTEGER PRIMARY KEY, url TEXT NOT NULL, seller TEXT,
+                    product TEXT, amount REAL NOT NULL, currency TEXT NOT NULL,
+                    unit TEXT, packaging TEXT, raw_evidence TEXT NOT NULL,
+                    confidence REAL, review_required INTEGER DEFAULT 0,
+                    review_reasons TEXT, observed_at TEXT DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            ensure_schema(con)
+            columns = {row[1] for row in con.execute("PRAGMA table_info(price_evidence)")}
+            con.close()
+            self.assertTrue({
+                "sale_unit", "package_count", "net_weight_per_package_kg",
+                "total_net_weight_kg", "package_price_per_kg",
+                "package_normalization_confidence", "package_normalization_status",
+            }.issubset(columns))
+
     def test_review_price_is_preserved_but_not_added_to_history(self):
         with tempfile.TemporaryDirectory() as tmp:
             con = sqlite3.connect(str(Path(tmp) / "radar.db"))
