@@ -238,8 +238,9 @@ def normalize_commercial_price(text, currency="تومان"):
             break
 
     count = re.search(
-        r"([0-9]+)\s*(?:عدد|بسته|پاکت|کیسه|قوطی|بطری)",
-        raw
+        r"([0-9]+)\s*(?:عدد|بسته|پاکت|کیسه|گونی|کارتن|باکس|جعبه|پالت|قوطی|بطری|"
+        r"bags?|sacks?|packs?|cartons?|boxes?|pallets?|drums?)",
+        raw, re.I
     )
     if count:
         result["package_count"] = int(count.group(1))
@@ -261,9 +262,12 @@ def normalize_commercial_price(text, currency="تومان"):
         r"([0-9]+(?:\.[0-9]+)?)\s*(?:تن|metric\s*tons?)\b",
         raw, re.I
     )
-    if lot_weight and result["net_weight_per_package_kg"] is None:
+    if (lot_weight and result["net_weight_per_package_kg"] is None
+            and result["package_count"] is None):
         result["total_net_weight_kg"] = float(lot_weight.group(1)) * 1000
         result["evidence"].append("explicit_lot_weight:" + lot_weight.group(0))
+    elif lot_weight and result["package_count"] is not None:
+        result["evidence"].append("lot_weight_with_package_count_ambiguous:" + lot_weight.group(0))
 
     if result["net_weight_per_package_kg"] is not None:
         if result["package_count"] is not None:
